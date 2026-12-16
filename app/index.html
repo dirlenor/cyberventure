@@ -82,11 +82,16 @@
   #notesText { height: min(220px, 30vh); resize: vertical; background: #1a151e; color: #f4ecf6; border: 1px solid #3a3040; border-radius: 6px; padding: 8px; font: 12px/1.5 system-ui; }
   #notesText:focus { outline: 1px solid #2bb3a3; }
   /* shared screen: in the middle, only for people in the meeting room */
-  #screenView { left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(640px, 56vw); flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; background: #241e2a; border: 1px solid #716275; border-radius: 8px; box-shadow: 0 4px 16px #0008; color: #f4ecf6; font-size: 12px; }
-  #screenView header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; }
-  #screenView button { font-size: 11px; padding: 3px 8px; background: #3a3040; }
-  #screenVideo { width: 100%; max-height: 55vh; background: #000; border-radius: 4px; }
-  @media (max-width: 700px) { #screenView { width: 92vw; } }
+  #screenView { left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(640px, 56vw); height: min(420px, 60vh); min-width: 240px; min-height: 160px; resize: both; overflow: hidden; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; background: #241e2a; border: 1px solid #716275; border-radius: 8px; box-shadow: 0 4px 16px #0008; color: #f4ecf6; font-size: 12px; }
+  #screenView.moved { transform: none; }
+  #screenView.min { height: auto !important; min-height: 0; resize: none; } #screenView.min video { display: none; }
+  #screenView header { display: flex; align-items: center; gap: 6px; padding: 0 2px; cursor: move; touch-action: none; user-select: none; }
+  #screenTabs { flex: 1; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  #screenTabs button { white-space: nowrap; background: transparent; color: #b9aabd; }
+  #screenTabs button.on { background: #2bb3a3; color: #fff; }
+  #screenView button { font-size: 11px; padding: 3px 8px; background: #3a3040; cursor: pointer; }
+  #screenVideo { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; border-radius: 4px; }
+  @media (max-width: 700px) { #screenView { width: 92vw; height: 40vh; } }
   #historyDlg { width: min(560px, calc(100vw - 64px)); max-height: 80dvh; overflow: auto; }
   #historyDlg header { display: flex; align-items: center; justify-content: space-between; } #historyDlg h2 { font-size: 20px; margin: 0; }
   #historyDlg details { border-top: 1px solid #e2d4c4; padding: 10px 0; } #historyDlg summary { cursor: pointer; font-weight: 650; }
@@ -129,7 +134,7 @@
     <button id="taskEmote" hidden></button>
     <div id="taskWidgets" class="hud" hidden></div>
     <div id="screenView" class="hud" hidden>
-      <header><b id="screenWho"></b><button id="screenFull">⛶ เต็มจอ</button></header>
+      <header><span id="screenTabs"></span><button id="screenMin" title="พับ/กาง">–</button><button id="screenFull" title="เต็มจอ">⛶</button></header>
       <video id="screenVideo" autoplay playsinline muted></video>
     </div>
     <div id="notesPanel" class="hud" hidden>
@@ -802,14 +807,36 @@ function syncScreen(myRoom) { // called every frame
     video.sender.replaceTrack(want).catch(() => {});
     send('signal', { to: id, data: { screen: !!want } });
   }
-  let src = null, who = '';
-  if (inMeeting) {
-    if (screen) { src = screen; who = '🖥 คุณกำลังแชร์จอ'; }
-    else for (const [id, p] of peers) if (p.sharing && p.screenStream) { src = p.screenStream; who = `🖥 ${others.get(id)?.name || ''} กำลังแชร์จอ`; break; }
+  // everyone sharing gets a tab; you watch one at a time
+  const sources = !inMeeting ? [] : [
+    ...[...peers].filter(([, p]) => p.sharing && p.screenStream).map(([id, p]) => ({ key: id, name: others.get(id)?.name || '?', stream: p.screenStream })),
+    ...(screen ? [{ key: 'me', name: 'จอของคุณ', stream: screen }] : [])];
+  const keys = sources.map(x => x.key + x.name).join('|');
+  if (!sources.some(x => x.key === watching)) watching = sources[0]?.key;
+  if (keys !== tabKeys) {
+    tabKeys = keys;
+    $('screenTabs').innerHTML = sources.map(x => `<button data-key="${esc(x.key)}">🖥 ${esc(x.name)}</button>`).join('');
   }
-  if (src === viewing) return;
-  viewing = src; $('screenView').hidden = !src; $('screenVideo').srcObject = src; $('screenWho').textContent = who;
+  for (const b of $('screenTabs').children) b.classList.toggle('on', b.dataset.key === watching);
+  const src = sources.find(x => x.key === watching)?.stream || null;
+  $('screenView').hidden = !src;
+  if (src !== viewing) { viewing = src; $('screenVideo').srcObject = src; }
 }
+let watching = null, tabKeys = '';
+$('screenTabs').onclick = e => { const b = e.target.closest('button'); if (b) watching = b.dataset.key; };
+$('screenMin').onclick = () => { const min = $('screenView').classList.toggle('min'); $('screenMin').textContent = min ? '□' : '–'; };
+// drag the window by its header
+$('screenView').querySelector('header').onpointerdown = e => {
+  if (e.target.closest('button')) return;
+  const v = $('screenView'), r = v.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+  v.classList.add('moved'); v.style.left = r.left + 'px'; v.style.top = r.top + 'px';
+  const move = m => {
+    v.style.left = Math.min(innerWidth - 60, Math.max(0, m.clientX - dx)) + 'px';
+    v.style.top = Math.min(innerHeight - 40, Math.max(0, m.clientY - dy)) + 'px';
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', () => removeEventListener('pointermove', move), { once: true });
+};
 $('screenFull').onclick = () => { const v = $('screenVideo'); v.requestFullscreen ? v.requestFullscreen() : v.webkitEnterFullscreen?.(); };
 let micWanted = true; // the 🎙️ button; the mic only actually sends inside the meeting room (see frame)
 $('mic').onclick = () => {
