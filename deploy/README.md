@@ -1,4 +1,8 @@
-# Deploy บน VPS (Ubuntu/Debian)
+# Deploy บน VPS
+
+Windows + pm2 + nginx: `pm2 start server/server.mjs --name cyberventure` แล้วใช้ deploy/nginx.conf
+
+## Ubuntu/Debian
 
 ต้องมี: VPS, โดเมน (หรือ subdomain) ที่ชี้ A record มาที่ IP ของ VPS, Node 20+
 
