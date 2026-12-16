@@ -1,0 +1,258 @@
+// Realtime world server: sign-in, the site, positions, meetings and voice signalling.
+//
+// usage:
+//   node server/server.mjs                         start (then open http://localhost:8770)
+//   node server/server.mjs adduser EMAIL [--lead]  let this Google account in (--lead: the one team lead)
+//   node server/server.mjs deluser EMAIL           remove them (signs them out everywhere)
+//
+// Anyone can sign in with Google: a new account becomes a request the lead approves or rejects
+// in the game's team panel, up to the member limit the lead sets there.
+//
+// Sign-in is "Sign in with Google" through Supabase Auth. server/supabase.json holds the
+// project URL and publishable key (both public, they also go to the browser):
+//   { "url": "https://xxxx.supabase.co", "key": "sb_publishable_..." }
+//
+// ponytail: zero dependencies. Server-Sent Events push to clients, plain POSTs come back.
+// Fine for one team; move to WebSockets (or Colyseus) if rooms ever hold dozens of people.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const PORT = +process.env.PORT || 8770;
+const ROOT = path.resolve(import.meta.dirname, '..');
+const here = f => path.join(import.meta.dirname, f);
+const MEETING_FILE = here('meeting.json'), USERS_FILE = here('users.json'), SECRET_FILE = here('secret.key'), SETTINGS_FILE = here('settings.json');
+const MAX_PENDING = 20; // open requests at once, so strangers can't flood the lead's list
+const SUPABASE = fs.existsSync(here('supabase.json')) ? JSON.parse(fs.readFileSync(here('supabase.json'))) : null;
+const CHARS = ['lead', 'designer', 'fashion', 'bear'];
+const PUBLIC = ['/app/', '/assets/']; // only these folders are served
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.css': 'text/css' };
+
+// ---------- accounts ----------
+// users.json, by Google email: { "a@b.com": { lead: true, name, status } }
+// status: missing or "approved" = in the team, "pending" = asked to join, "rejected" = turned down
+const users = () => fs.existsSync(USERS_FILE) ? JSON.parse(fs.readFileSync(USERS_FILE)) : {};
+const saveUsers = u => fs.writeFileSync(USERS_FILE, JSON.stringify(u, null, 2), { mode: 0o600 });
+const statusOf = u => u.status || 'approved';
+const count = (u, st) => Object.values(u).filter(x => statusOf(x) === st).length;
+const settings = () => ({ maxMembers: 4, ...(fs.existsSync(SETTINGS_FILE) ? JSON.parse(fs.readFileSync(SETTINGS_FILE)) : {}) });
+const sameHex = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+const [cmd, cmdArg, cmdFlag] = process.argv.slice(2);
+if (cmd === 'adduser' || cmd === 'deluser') {
+  const email = (cmdArg || '').toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { console.error('ใส่อีเมล Google ของคนนั้น เช่น name@gmail.com'); process.exit(1); }
+  const u = users();
+  if (cmd === 'deluser') { delete u[email]; saveUsers(u); console.log(`ลบ ${email} แล้ว`); process.exit(0); }
+  if (cmdFlag === '--lead' && Object.entries(u).some(([e, x]) => x.lead && e !== email)) {
+    console.error('มีหัวหน้าทีมอยู่แล้ว (มีได้คนเดียว) ลบคนเดิมก่อนถ้าจะเปลี่ยน'); process.exit(1);
+  }
+  u[email] = { ...u[email], lead: cmdFlag === '--lead', status: 'approved' };
+  saveUsers(u);
+  console.log(`เพิ่ม ${email}${u[email].lead ? ' (หัวหน้าทีม)' : ''} แล้ว`);
+  process.exit(0);
+}
+
+// sign-in token in a cookie: name + expiry, signed with a secret kept next to this file
+const SECRET = fs.existsSync(SECRET_FILE) ? fs.readFileSync(SECRET_FILE, 'utf8') : (() => {
+  const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(SECRET_FILE, s, { mode: 0o600 }); return s;
+})();
+const sign = s => crypto.createHmac('sha256', SECRET).update(s).digest('hex');
+const DAYS = 30;
+function makeToken(email, name) {
+  const body = Buffer.from(JSON.stringify({ email, name, exp: Date.now() + DAYS * 864e5 })).toString('base64url');
+  return `${body}.${sign(body)}`;
+}
+function userFrom(req) {
+  const m = /(?:^|;\s*)sid=([^;]+)/.exec(req.headers.cookie || '');
+  if (!m) return null;
+  const [body, mac = ''] = m[1].split('.');
+  if (!sameHex(mac, sign(body))) return null;
+  const { email, name, exp } = JSON.parse(Buffer.from(body, 'base64url'));
+  const u = users()[email]; // someone removed from the team stops working right away
+  return u && exp > Date.now() ? { email, name, lead: !!u.lead, status: statusOf(u) } : null;
+}
+// Secure when it came in over HTTPS (Caddy on the VPS says so in x-forwarded-proto)
+const cookie = (req, v, age) => `sid=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
+
+// Google sign-in: the browser hands us its Supabase access token; we ask Supabase who it belongs to
+// (the docs' recommended check, works with every key type), then use our own cookie from there on
+async function login({ access_token }) {
+  if (!SUPABASE) return { status: 503, error: 'ยังไม่ได้ตั้งค่า Supabase (server/supabase.json)' };
+  if (typeof access_token !== 'string') return { status: 400 };
+  const r = await fetch(`${SUPABASE.url}/auth/v1/user`, { headers: { apikey: SUPABASE.key, authorization: `Bearer ${access_token}` } });
+  if (!r.ok) return { status: 401, error: 'ยืนยันตัวตนกับ Google ไม่สำเร็จ ลองใหม่อีกครั้ง' };
+  const g = await r.json(), email = (g.email || '').toLowerCase();
+  // only a verified Google identity counts, not an email/password sign-up using someone's address
+  if (!g.email_confirmed_at || !g.app_metadata?.providers?.includes('google')) return { status: 401, error: 'ต้องเข้าด้วยบัญชี Google' };
+  const name = String(g.user_metadata?.full_name || g.user_metadata?.name || email.split('@')[0]).slice(0, 40); // display only
+  const all = users(), u = all[email];
+  if (u?.status === 'rejected') return { status: 403, error: 'หัวหน้าทีมยังไม่อนุมัติบัญชีนี้' };
+  if (!u) { // first visit: becomes a request for the lead
+    if (count(all, 'approved') >= settings().maxMembers) return { status: 403, error: 'ทีมเต็มแล้ว ติดต่อหัวหน้าทีม' };
+    if (count(all, 'pending') >= MAX_PENDING) return { status: 429, error: 'มีคำขอค้างอยู่เยอะ ลองใหม่ภายหลัง' };
+    all[email] = { lead: false, name, status: 'pending', at: Date.now() };
+    saveUsers(all);
+    toLead({ type: 'request', name, email });
+  } else if (u.name !== name) { u.name = name; saveUsers(all); }
+  return { status: 200, email, name, lead: !!all[email].lead, state: statusOf(all[email]) };
+}
+
+// ---------- world state ----------
+const clients = new Map(); // tab id -> { res, user, player }
+// ponytail: one meeting at a time, kept in a JSON file so a restart doesn't lose it
+let meeting = fs.existsSync(MEETING_FILE) ? JSON.parse(fs.readFileSync(MEETING_FILE)) : null;
+const saveMeeting = () => meeting ? fs.writeFileSync(MEETING_FILE, JSON.stringify(meeting)) : fs.rmSync(MEETING_FILE, { force: true });
+
+const players = () => [...clients.values()].filter(c => c.player).map(c => c.player);
+function push(c, msg) { c.res.write(`data: ${JSON.stringify(msg)}\n\n`); }
+function broadcast(msg, except) { for (const [id, c] of clients) if (id !== except) push(c, msg); }
+function toLead(msg) { for (const c of clients.values()) if (c.user.lead) push(c, msg); }
+
+// team panel (lead only): approve / reject / remove people, set the member limit
+function team() {
+  const online = new Set([...clients.values()].map(c => c.user.email));
+  return { maxMembers: settings().maxMembers, people: Object.entries(users()).map(([email, u]) =>
+    ({ email, name: u.name || email.split('@')[0], lead: !!u.lead, status: statusOf(u), online: online.has(email) })) };
+}
+function teamAction({ action, email, max }) {
+  const all = users(), u = all[email];
+  if (action === 'max') {
+    if (!Number.isInteger(max) || max < count(all, 'approved') || max > 50) return [400, `ตั้งได้ ${count(all, 'approved')}-50 คน`];
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...settings(), maxMembers: max }));
+  } else {
+    if (!u || u.lead) return [400];
+    if (action === 'approve') {
+      if (count(all, 'approved') >= settings().maxMembers) return [409, 'เต็มโควตาแล้ว เพิ่มจำนวนสมาชิกก่อน'];
+      u.status = 'approved';
+    } else if (action === 'reject') u.status = 'rejected';
+    else if (action === 'remove') {
+      delete all[email];
+      for (const c of clients.values()) if (c.user.email === email) c.res.end(); // sign them out now
+    } else return [400];
+    saveUsers(all);
+  }
+  toLead({ type: 'team' });
+}
+
+const handlers = {
+  join(id, c, { char }) {
+    if (!CHARS.includes(char)) return [400];
+    if (char === 'lead' && !c.user.lead) return [403, 'ตัว Lead เลือกได้เฉพาะหัวหน้าทีม'];
+    if ([...clients.values()].some(x => x.player && x.user.email === c.user.email)) return [409, 'บัญชีนี้เข้าอยู่แล้วในอีกแท็บหรืออีกเครื่อง'];
+    if (players().some(p => p.char === char)) return [409, 'มีคนใช้ตัวนี้อยู่แล้ว เลือกตัวอื่นนะ'];
+    c.player = { id, user: c.user.name, char, x: 0, y: 0, dir: 'down', moving: false };
+    broadcast({ type: 'join', player: c.player }, id);
+  },
+  move(id, c, { x, y, dir, moving }) {
+    if (!c.player || !Number.isFinite(x) || !Number.isFinite(y)) return [400];
+    Object.assign(c.player, { x, y, dir: String(dir), moving: !!moving });
+    broadcast({ type: 'move', id, x, y, dir: c.player.dir, moving: c.player.moving }, id);
+  },
+  schedule(id, c, { topic, when, attendees }) {
+    if (!c.user.lead) return [403];
+    if (!Number.isFinite(when) || !Array.isArray(attendees)) return [400];
+    meeting = { topic: String(topic).slice(0, 80) || 'ประชุมทีม', when, created: Date.now(), organizer: 'lead',
+                attendees: attendees.filter(a => CHARS.includes(a) && a !== 'lead'), warned: false, live: false };
+    saveMeeting();
+    broadcast({ type: 'meeting', meeting, event: 'invite' });
+  },
+  end(id, c) {
+    if (!c.user.lead || !meeting) return [403];
+    const topic = meeting.topic;
+    meeting = null; saveMeeting();
+    broadcast({ type: 'meeting', meeting: null, event: 'end', topic });
+  },
+  signal(id, c, { to, data }) { // WebRTC offer/answer/ICE, passed straight to the other person
+    const t = clients.get(to);
+    if (!t) return [404];
+    push(t, { type: 'signal', from: id, data });
+  },
+};
+
+// meeting clock: reminder one minute before, then "it's time"
+setInterval(() => {
+  if (!meeting || meeting.live) return;
+  const left = meeting.when - Date.now();
+  if (!meeting.warned && left <= 60000 && meeting.when - meeting.created > 60000) {
+    meeting.warned = true; saveMeeting();
+    broadcast({ type: 'meeting', meeting, event: 'reminder' });
+  }
+  if (left <= 0) {
+    meeting.live = true; saveMeeting();
+    broadcast({ type: 'meeting', meeting, event: 'start' });
+  }
+}, 500);
+
+// ---------- http ----------
+function readJson(req) {
+  return new Promise(resolve => {
+    let body = '';
+    req.on('data', d => { body += d; if (body.length > 64e3) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(body)); } catch { resolve(null); } });
+  });
+}
+const json = (res, status, obj, headers = {}) =>
+  res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(obj ? JSON.stringify(obj) : '');
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const id = url.searchParams.get('id');
+
+  if (url.pathname === '/login' && req.method === 'POST') {
+    const r = await login(await readJson(req) || {}).catch(() => ({ status: 502, error: 'ติดต่อ Supabase ไม่ได้' }));
+    if (r.status !== 200) return json(res, r.status, { error: r.error || 'เข้าสู่ระบบไม่สำเร็จ' });
+    return json(res, 200, { name: r.name, lead: r.lead, status: r.state }, { 'set-cookie': cookie(req, makeToken(r.email, r.name), DAYS * 86400) });
+  }
+  if (url.pathname === '/logout' && req.method === 'POST') return json(res, 204, null, { 'set-cookie': cookie(req, '', 0) });
+  if (url.pathname === '/config') return json(res, 200, SUPABASE ? { url: SUPABASE.url, key: SUPABASE.key } : {});
+  if (url.pathname === '/me') { const u = userFrom(req); return u ? json(res, 200, { name: u.name, lead: u.lead, status: u.status }) : json(res, 401); }
+  if (url.pathname === '/team') {
+    const u = userFrom(req);
+    if (!u?.lead) return json(res, 403);
+    if (req.method !== 'POST') return json(res, 200, team());
+    const [status = 200, error] = teamAction(await readJson(req) || {}) || [];
+    return json(res, status, error ? { error } : team());
+  }
+
+  if (url.pathname === '/events') {
+    const user = userFrom(req);
+    if (user?.status !== 'approved') return res.writeHead(401).end();
+    if (!id || clients.has(id)) return res.writeHead(400).end();
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+    clients.set(id, { res, user, player: null });
+    push(clients.get(id), { type: 'hello', players: players(), meeting });
+    const ping = setInterval(() => res.write(': ping\n\n'), 20000); // keeps proxies/tunnels from closing it
+    req.on('close', () => {
+      clearInterval(ping);
+      const had = clients.get(id)?.player;
+      clients.delete(id);
+      if (had) broadcast({ type: 'leave', id });
+    });
+    return;
+  }
+
+  if (url.pathname === '/send' && req.method === 'POST') {
+    const c = clients.get(id), user = userFrom(req);
+    if (!c || user?.status !== 'approved' || user.email !== c.user.email) return res.writeHead(401).end(); // a tab id only works for its own account
+    const msg = await readJson(req), h = handlers[msg?.type];
+    if (!h) return res.writeHead(400).end();
+    const [status = 204, error] = h(id, c, msg) || [];
+    return error ? json(res, status, { error }) : res.writeHead(status).end();
+  }
+
+  if (url.pathname === '/') return res.writeHead(302, { location: '/app/' }).end();
+  // static files: only the game page and its art
+  const rel = decodeURIComponent(url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
+  const file = path.join(ROOT, rel);
+  if (!PUBLIC.some(p => file.startsWith(path.join(ROOT, p)))) return res.writeHead(404).end('not found');
+  fs.readFile(file, (err, data) => {
+    if (err) return res.writeHead(404).end('not found');
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(data);
+  });
+}).listen(PORT, process.env.HOST, () => { // HOST=127.0.0.1 on the VPS: only Caddy reaches it
+  const n = Object.keys(users()).length;
+  console.log(`world server on http://localhost:${PORT}  (${n} team members${n ? '' : ': add yourself with "node server/server.mjs adduser EMAIL --lead"'})`);
+  if (!SUPABASE) console.log('Google sign-in needs server/supabase.json: { "url": "https://xxxx.supabase.co", "key": "sb_publishable_..." }');
+});

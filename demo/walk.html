@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Office walk test</title>
+<style>
+  body { margin: 0; background: #1b1722; color: #e8e2f0; font: 14px system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; }
+  canvas { image-rendering: pixelated; border-radius: 8px; width: min(1280px, calc(100vw - 32px)); display: block; }
+  p { opacity: .7; }
+  #stage { position: relative; }
+  .hud { position: absolute; display: flex; gap: 8px; align-items: center; }
+  #top { top: 10px; right: 10px; }
+  #toasts { top: 10px; left: 10px; flex-direction: column; align-items: stretch; width: min(340px, 45%); }
+  #voice { bottom: 10px; left: 10px; right: 10px; justify-content: space-between; background: rgba(27, 23, 34, .85); padding: 8px 12px; border-radius: 10px; }
+  button, select { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px; background: #2bb3a3; color: #fff; cursor: pointer; }
+  select { background: #2e2433; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; background: #2e2433; padding: 3px 10px; border-radius: 999px; font-size: 13px; margin: 2px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .toast { background: #f6ecdf; color: #2e2433; border-left: 5px solid var(--c, #2bb3a3); border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); animation: pop .25s ease-out; }
+  .toast button { display: block; margin-top: 8px; }
+  @keyframes pop { from { transform: translateY(-8px); opacity: 0; } }
+  dialog { border: 0; border-radius: 14px; padding: 20px; background: #f6ecdf; color: #2e2433; width: 320px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .5); }
+  dialog label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  dialog input[type=text], dialog input[type=time] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; border-radius: 8px; border: 1px solid #d8c8bc; font: inherit; font-weight: 400; }
+  #invitees label { display: flex; gap: 8px; margin: 6px 0; font-weight: 400; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
+  .ghost { background: transparent; color: #2e2433; border: 1px solid #d8c8bc; }
+</style>
+</head>
+<body>
+<div>
+  <div id="stage">
+    <canvas id="c" width="640" height="384"></canvas>
+    <div id="toasts" class="hud"></div>
+    <div id="top" class="hud">
+      <span id="next" class="chip" hidden></span>
+      <button id="schedule">📅 นัดประชุม</button>
+      <select id="who" title="ทดลองเล่นเป็นคนอื่น"></select>
+    </div>
+    <div id="voice" class="hud"><span id="voiceText"></span><button id="endMeeting" hidden>จบประชุม</button></div>
+  </div>
+  <p>เดินด้วย WASD หรือปุ่มลูกศร · กด G เพื่อดูช่องที่เดินชน · ต้นแบบ: ยังไม่มีเสียงจริงและยังเป็นผู้เล่นคนเดียว</p>
+</div>
+
+<dialog id="dlg"><form method="dialog">
+  <strong>📅 นัดประชุม</strong>
+  <label>หัวข้อ <input type="text" name="topic" value="ประชุมทีม" required></label>
+  <label>เวลา <input type="time" name="time" required></label>
+  <label>ผู้เข้าร่วม</label>
+  <div id="invitees"></div>
+  <div class="row">
+    <button class="ghost" value="cancel" formnovalidate>ยกเลิก</button>
+    <button class="ghost" value="soon">ทดสอบ: เริ่มใน 10 วิ</button>
+    <button value="ok">ส่งนัด</button>
+  </div>
+</form></dialog>
+
+<script>
+// ponytail: plain canvas to test art + collision; the real world uses Phaser + a Tiled map
+const FW = 48, FH = 64, TILE = 32, SPEED = 70; // px per second
+const DIRS = { down: 0, left: 1, right: 2, up: 3 };      // sheet row order
+const IDLE = [0, 1], WALK = [2, 3, 4, 5];               // sheet columns
+
+function load(src) { const i = new Image(); i.src = src; return i; }
+const at = (tx, ty) => ({ x: tx * TILE + 16, y: ty * TILE + 24 });
+
+// one big map: assets/rooms/world.png (built by tools/build_world.py).
+// Each room keeps its own small map and furniture in room coordinates; both are shifted into
+// the world by the room's tile offset. Doors sit mid bottom wall and open onto the corridor.
+// map: '#' = blocked, '.' = walkable; one char per 32px tile
+// private: only people inside the room hear each other
+// ponytail: offsets repeated in tools/build_world.py; move rooms to Tiled once designers edit them
+// furniture: x = centre, y = bottom edge (where it touches the floor), in room px.
+// block = [width, depth] of the floor footprint you can't walk through; no block = walk over it
+const ROOMS = [
+  { name: 'team', sign: ['Design Studio', '#f2668b'], tx: 0, ty: 0, map: `
+####################
+####################
+####################
+#..................#
+#..................#
+#..................#
+#..................#
+#..............#####
+#.............######
+#..................#
+#..................#
+#########..#########`, furniture: [
+    ['desk_teal', 80, 170, [60, 30]], ['desk_purple', 200, 170, [60, 30]],
+    ['desk_coral', 320, 170, [60, 30]], ['desk_yellow', 440, 170, [60, 30]],
+    ['quest_board', 110, 262, [80, 10]],
+    ['rug', 330, 300, null, 'floor'], ['sofa', 330, 245, [70, 22]], ['coffee_table', 330, 300, [50, 18]],
+    ['lamp', 395, 240, [14, 8]], ['bookshelf', 215, 350, [78, 20]],
+    ['plant_1', 45, 348, [20, 8]], ['plant_2', 78, 348, [20, 8]], ['plant_3', 112, 350, [22, 8]], ['plant_4', 148, 350, [24, 8]],
+    ['boba_bar', 530, 300, [96, 20]],
+  ] },
+  { name: 'lead', sign: ['Lead Room', '#2bb3a3'], tx: 20, ty: 2, map: `
+############
+############
+############
+#..........#
+#..........#
+#..........#
+#..........#
+#..........#
+#..........#
+#####..#####`, furniture: [
+    ['lead_desk', 100, 200, [110, 45]], ['lead_lamp', 185, 150, [12, 6]],
+    ['display_shelf', 300, 160, [76, 22]], ['record_cabinet', 300, 215, [70, 20]],
+    ['talk_set', 95, 280, [100, 24]],
+    ['lead_rug', 290, 285, null, 'floor'], ['beanbag', 285, 275, [40, 16]],
+    ['fig_plant', 338, 287, [20, 8]],
+  ] },
+  { name: 'meeting', sign: ['Meeting Room', '#5b8def'], private: true, tx: 32, ty: 2, map: `
+##############
+##############
+##############
+##############
+#............#
+#............#
+#............#
+#............#
+#............#
+######..######`, furniture: [
+    ['meeting_table', 224, 236, [104, 60]], ['whiteboard', 362, 214, [60, 10]],
+    ['plant_3', 52, 160, [22, 8]], ['plant_4', 396, 284, [24, 8]],
+  ],
+    // where people stand for a meeting (room px): the organiser front-centre, then around the table
+    seats: [[224, 256], [156, 192], [292, 192], [156, 226], [292, 226], [181, 256], [267, 256]] },
+];
+for (const r of ROOMS) { r.rows = r.map.trim().split('\n'); r.w = r.rows[0].length; r.h = r.rows.length; }
+const CORRIDOR_ROW = 12;
+
+// stitch the room maps into one world map, then add the corridor underneath
+const MAP_W = Math.max(...ROOMS.map(r => r.tx + r.w));
+const MAP = Array.from({ length: CORRIDOR_ROW + 3 }, () => Array(MAP_W).fill('#'));
+for (const r of ROOMS) r.rows.forEach((row, y) => [...row].forEach((c, x) => MAP[r.ty + y][r.tx + x] = c));
+for (const y of [CORRIDOR_ROW, CORRIDOR_ROW + 1]) for (let x = 1; x < MAP_W - 1; x++) MAP[y][x] = '.';
+const world = load('../assets/rooms/world.png');
+
+// room signs: a plate on the bottom wall, just left of the door, facing the corridor
+const SIGNS = ROOMS.map(r => ({ label: r.sign[0], color: r.sign[1],
+  right: (r.tx + r.rows.at(-1).indexOf('.')) * TILE - 10, y: (r.ty + r.h) * TILE - 24 }));
+function drawSign(s) {
+  g.font = 'bold 7px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const w = Math.ceil(g.measureText(s.label).width) + 14, x = s.right - w;
+  g.fillStyle = '#2e2433'; g.fillRect(x - 1, s.y - 1, w + 2, 15);      // dark outline, like the art
+  g.fillStyle = '#f6ecdf'; g.fillRect(x, s.y, w, 13);                  // cream plate
+  g.fillStyle = s.color; g.fillRect(x, s.y, 4, 13);                    // room colour stripe
+  g.fillStyle = '#2e2433'; g.fillText(s.label, x + 8, s.y + 7);
+  g.textBaseline = 'alphabetic';
+}
+
+const FURNITURE = ROOMS.flatMap(r => r.furniture.map(([name, x, y, block, layer]) => ({
+  img: load(`../assets/furniture/${name}.png`), name, x: x + r.tx * TILE, y: y + r.ty * TILE, block, layer,
+})));
+
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+g.imageSmoothingEnabled = false;
+const keys = {};
+let showGrid = false;
+addEventListener('keydown', e => {
+  if (e.target.closest?.('input, select, textarea') || $('dlg').open) return; // typing in the UI isn't walking
+  keys[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase() === 'g') showGrid = !showGrid;
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+const open = (x, y) => MAP[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === '.';
+const hitsFurniture = (x, y) => FURNITURE.some(f => f.block &&
+  Math.abs(x - f.x) < f.block[0] / 2 && y <= f.y && y > f.y - f.block[1]);
+// feet are ~10px wide: check both edges so nobody clips a wall corner
+const canStand = (x, y) => open(x - 5, y) && open(x + 5, y) && !hitsFurniture(x - 5, y) && !hitsFurniture(x + 5, y);
+const roomAt = p => ROOMS.find(r => {
+  const tx = Math.floor(p.x / TILE) - r.tx, ty = Math.floor(p.y / TILE) - r.ty;
+  return tx >= 0 && tx < r.w && ty >= 0 && ty < r.h;
+});
+
+// ponytail: teammates are simulated; real players come from the network later
+const people = [
+  { name: 'Lead', role: 'lead', color: '#2bb3a3', sheet: load('../assets/sprites/lead.png'), ...at(6, 5) },
+  { name: 'Designer', color: '#8b5cc7', sheet: load('../assets/sprites/designer.png'), ...at(13, 6) },
+  { name: 'Fashion', color: '#f2668b', sheet: load('../assets/sprites/fashion.png'), ...at(34, 9) },
+  { name: 'Bear', color: '#e0a800', sheet: load('../assets/sprites/bear.png'), ...at(16, 10) },
+].map(p => ({ dir: 'down', t: 0, goal: null, wait: 1 + Math.random() * 2, inbox: [], ...p }));
+let me = people[0];
+me.you = true;
+
+// ---------- walking ----------
+function input() {
+  if ($('dlg').open) return [0, 0];
+  return [(keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0),
+          (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0)];
+}
+function wander(p, dt) {
+  if (!p.goal) {
+    if ((p.wait -= dt) > 0) return [0, 0];
+    do p.goal = at(Math.floor(Math.random() * MAP_W), Math.floor(Math.random() * MAP.length));
+    while (!canStand(p.goal.x, p.goal.y) || roomAt(p.goal)?.private); // nobody idles into a private room
+  }
+  const gx = p.goal.x - p.x, gy = p.goal.y - p.y;
+  if (Math.hypot(gx, gy) < 2) { p.goal = null; p.wait = 1 + Math.random() * 3; return [0, 0]; }
+  // walk one axis at a time so the facing direction always matches the sprite rows
+  return Math.abs(gx) > 1 ? [Math.sign(gx), 0] : [0, Math.sign(gy)];
+}
+
+// shortest walk over tiles (breadth-first), ending exactly on `to`
+// ponytail: BFS over ~700 tiles is instant; switch to A* if maps get huge
+function findPath(p, to) {
+  // a step is fine only if the whole straight line between the two tile centres is free:
+  // thin furniture (sofa, quest board) can sit between two free centres
+  const ok = (x, y, fx, fy) => {
+    const a = fx === sx && fy === sy ? p : at(fx, fy), b = at(x, y); // first step leaves from where p really is
+    for (let k = 1; k <= 8; k++) if (!canStand(a.x + (b.x - a.x) * k / 8, a.y + (b.y - a.y) * k / 8)) return false;
+    return true;
+  };
+  const key = (x, y) => y * MAP_W + x;
+  const sx = Math.floor(p.x / TILE), sy = Math.floor(p.y / TILE);
+  const gx = Math.floor(to.x / TILE), gy = Math.floor(to.y / TILE);
+  const prev = new Map([[key(sx, sy), null]]), queue = [[sx, sy]];
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    if (x === gx && y === gy) {
+      const path = [to];
+      for (let c = [x, y]; prev.get(key(...c)); c = prev.get(key(...c))) path.unshift(at(...c)); // start tile left out
+      return path;
+    }
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]])
+      if (!prev.has(key(nx, ny)) && ok(nx, ny, x, y)) { prev.set(key(nx, ny), [x, y]); queue.push([nx, ny]); }
+  }
+  return null;
+}
+function followPath(p, dt) {
+  const wp = p.path[0], gx = wp.x - p.x, gy = wp.y - p.y, step = SPEED * dt + 0.5;
+  if (Math.abs(gx) <= step && Math.abs(gy) <= step) {
+    if (canStand(wp.x, wp.y)) { p.x = wp.x; p.y = wp.y; }
+    p.swap = false; p.stuck = 0;
+    p.path.shift();
+    if (!p.path.length) { p.path = null; p.dir = 'up'; }
+    return [0, 0];
+  }
+  // off-centre starts can clip furniture on one axis: after a bump, try the other axis first
+  const xFirst = (Math.abs(gx) > step) !== !!p.swap || Math.abs(gy) <= step;
+  return xFirst && Math.abs(gx) > step ? [Math.sign(gx), 0] : [0, Math.sign(gy)];
+}
+function control(p, dt) {
+  if (p.you) { const d = input(); if (d[0] || d[1]) { p.path = null; return d; } } // keys cancel auto-walk
+  if (p.path) return followPath(p, dt);
+  if (p.you || p.seated) return [0, 0];
+  return wander(p, dt);
+}
+
+// ---------- voice zones ----------
+const HEAR = 100; // px, ~3 tiles: how close you need to be to talk in open areas
+function hears(a, b) {
+  const ra = roomAt(a), rb = roomAt(b);
+  if (ra?.private || rb?.private) return ra === rb; // private room: only people inside the same room
+  return Math.hypot(a.x - b.x, a.y - b.y) < HEAR;
+}
+
+// ---------- meetings ----------
+const MEETING_ROOM = ROOMS.find(r => r.name === 'meeting');
+const seatAt = i => { const [x, y] = MEETING_ROOM.seats[i]; return { x: x + MEETING_ROOM.tx * TILE, y: y + MEETING_ROOM.ty * TILE }; };
+let meeting = null; // ponytail: one meeting at a time; a list + calendar comes with the real backend
+
+const fmt = t => new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+const dur = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s < 60 ? `${s} วิ` : `${Math.ceil(s / 60)} นาที`; };
+
+// each person has an inbox; only the person you're playing sees their pop-ups
+function notify(p, text, color, action) {
+  const n = { text, color, action, owner: p };
+  p.inbox.push(n);
+  if (p === me) showToast(n);
+}
+function showToast(n) {
+  n.seen = true;
+  const el = document.createElement('div');
+  el.className = 'toast'; el.style.setProperty('--c', n.color); el.textContent = n.text;
+  if (n.action) {
+    const b = document.createElement('button');
+    b.textContent = n.action[0];
+    b.onclick = () => { n.action[1](); el.remove(); };
+    el.append(b);
+  }
+  $('toasts').prepend(el);
+  setTimeout(() => el.remove(), n.action ? 15000 : 7000);
+}
+function walkToMeeting(p) {
+  const i = p === meeting.organizer ? 0 : 1 + meeting.attendees.indexOf(p);
+  p.path = findPath(p, seatAt(i));
+  p.goal = null;
+}
+
+$('schedule').onclick = () => {
+  const soon = new Date(Date.now() + 2 * 60000);
+  const f = $('dlg').querySelector('form');
+  f.elements.time.value = `${String(soon.getHours()).padStart(2, '0')}:${String(soon.getMinutes()).padStart(2, '0')}`;
+  $('invitees').innerHTML = people.filter(p => p !== me).map(p =>
+    `<label><input type="checkbox" name="who" value="${people.indexOf(p)}" checked>
+     <span class="dot" style="background:${p.color};margin-top:5px"></span>${p.name}</label>`).join('');
+  $('dlg').returnValue = '';
+  $('dlg').showModal();
+};
+$('dlg').addEventListener('close', () => {
+  const how = $('dlg').returnValue;
+  if (how !== 'ok' && how !== 'soon') return;
+  const f = $('dlg').querySelector('form');
+  const topic = f.elements.topic.value.trim() || 'ประชุมทีม';
+  let when;
+  if (how === 'soon') when = Date.now() + 10000;
+  else {
+    const [h, m] = f.elements.time.value.split(':').map(Number), d = new Date();
+    d.setHours(h, m, 0, 0);
+    when = d.getTime() < Date.now() ? d.getTime() + 864e5 : d.getTime(); // a time already past means tomorrow
+  }
+  const attendees = [...f.querySelectorAll('input[name=who]:checked')].map(i => people[+i.value]);
+  meeting = { topic, when, created: Date.now(), organizer: me, attendees, warned: false, live: false };
+  for (const p of attendees) {
+    p.invited = true;
+    notify(p, `📅 ${me.name} นัดประชุม "${topic}" เวลา ${fmt(when)} ที่ Meeting Room`, '#5b8def');
+  }
+  notify(me, `📨 ส่งนัด "${topic}" ถึง ${attendees.map(p => p.name).join(', ') || 'ไม่มีใคร'} แล้ว`, '#2bb3a3');
+});
+$('endMeeting').onclick = () => {
+  for (const p of [meeting.organizer, ...meeting.attendees]) {
+    p.seated = false; p.invited = false;
+    if (p !== me) p.path = null;
+    notify(p, `✅ จบประชุม "${meeting.topic}" แล้ว`, '#2bb3a3');
+  }
+  meeting = null;
+};
+
+// meeting clock: reminder 1 minute before, then everyone heads to the meeting room
+setInterval(() => {
+  $('next').hidden = !meeting;
+  $('endMeeting').hidden = !(meeting?.live && me === meeting.organizer);
+  if (!meeting) return;
+  const left = meeting.when - Date.now(), everyone = [meeting.organizer, ...meeting.attendees];
+  $('next').textContent = meeting.live ? `🟢 กำลังประชุม: ${meeting.topic}`
+    : `📅 ${meeting.topic} · ${fmt(meeting.when)} · อีก ${dur(left)}`;
+  if (!meeting.warned && left <= 60000 && meeting.when - meeting.created > 60000) {
+    meeting.warned = true;
+    for (const p of everyone) notify(p, `⏰ อีก 1 นาที ประชุม "${meeting.topic}" ที่ Meeting Room`, '#e0a800');
+  }
+  if (!meeting.live && left <= 0) {
+    meeting.live = true;
+    for (const p of everyone) {
+      p.invited = false;
+      if (p === me) notify(p, `🔔 ถึงเวลาประชุม "${meeting.topic}" แล้ว`, '#5b8def', ['🚶 พาไปห้องประชุม', () => walkToMeeting(p)]);
+      else { p.inbox.push({ text: `🔔 ถึงเวลาประชุม "${meeting.topic}" แล้ว`, color: '#5b8def', seen: true }); walkToMeeting(p); p.seated = true; }
+    }
+  }
+}, 250);
+
+// try being someone else: see what a teammate sees
+$('who').innerHTML = people.map((p, i) => `<option value="${i}">เล่นเป็น: ${p.name}</option>`).join('');
+$('who').onchange = e => {
+  me.you = false;
+  me = people[+e.target.value];
+  Object.assign(me, { you: true, path: null, goal: null });
+  $('schedule').hidden = me.role !== 'lead';
+  $('toasts').innerHTML = '';
+  me.inbox.filter(n => !n.seen).forEach(showToast);
+  e.target.blur(); // so arrow keys walk instead of changing the selection
+};
+
+// ---------- drawing ----------
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+let voiceHTML = '';
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+
+  for (const p of people) {
+    const [dx, dy] = control(p, dt);
+    p.moving = !!(dx || dy);
+    if (p.moving) {
+      p.dir = dx ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+      const n = Math.hypot(dx, dy), sx = dx / n * SPEED * dt, sy = dy / n * SPEED * dt;
+      // move each axis separately so you slide along walls instead of sticking
+      const bx = p.x, by = p.y;
+      if (canStand(p.x + sx, p.y)) p.x += sx;
+      if (canStand(p.x, p.y + sy)) p.y += sy;
+      if (p.x === bx && p.y === by) {
+        p.moving = false;
+        if (p.path) {                                           // bumped: swap axis, then re-plan
+          p.swap = !p.swap;
+          if (++p.stuck > 20) { p.stuck = 0; p.path = findPath(p, p.path.at(-1)); }
+        }
+        else if (!p.you) { p.goal = null; p.wait = 0.5; }
+      }
+      if (p.path && !p.path.length) p.path = null;
+    }
+    p.t += dt;
+  }
+
+  // camera follows you, but never shows past the map's edges
+  const camX = Math.round(clamp(me.x - cv.width / 2, 0, world.width - cv.width));
+  const camY = Math.round(clamp(me.y - 32 - cv.height / 2, 0, world.height - cv.height));
+  g.setTransform(1, 0, 0, 1, -camX, -camY);
+
+  const drawFurniture = f => g.drawImage(f.img, Math.round(f.x - f.img.width / 2), f.y - f.img.height);
+  g.drawImage(world, 0, 0);
+  SIGNS.forEach(drawSign);
+  FURNITURE.filter(f => f.layer === 'floor').forEach(drawFurniture);
+  if (showGrid) {
+    MAP.forEach((row, ty) => row.forEach((c, tx) => {
+      g.fillStyle = c === '#' ? 'rgba(255,0,0,.3)' : 'rgba(0,255,120,.12)';
+      g.fillRect(tx * TILE, ty * TILE, TILE - 1, TILE - 1);
+    }));
+    g.fillStyle = 'rgba(255,0,0,.45)';
+    FURNITURE.forEach(f => f.block && g.fillRect(f.x - f.block[0] / 2, f.y - f.block[1], f.block[0], f.block[1]));
+  }
+
+  // talking range in open areas (inside a private room the walls are the range)
+  const myRoom = roomAt(me);
+  if (!myRoom?.private) {
+    g.strokeStyle = 'rgba(43,179,163,.5)'; g.setLineDash([3, 3]);
+    g.beginPath(); g.ellipse(me.x, me.y - 2, HEAR, HEAR * .6, 0, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([]);
+  }
+
+  // furniture and people share one back-to-front pass: whatever touches the floor lower is in front
+  const things = [...FURNITURE.filter(f => f.layer !== 'floor'), ...people].sort((a, b) => a.y - b.y);
+  for (const t of things) {
+    if (!t.sheet) { drawFurniture(t); continue; }
+    const p = t, x = Math.round(p.x), y = Math.round(p.y);
+    g.fillStyle = 'rgba(60,40,80,.25)';
+    g.beginPath(); g.ellipse(x, y - 2, 9, 3, 0, 0, Math.PI * 2); g.fill();
+    const seq = p.moving ? WALK : IDLE, fps = p.moving ? 8 : 2;
+    const col = seq[Math.floor(p.t * fps) % seq.length];
+    g.drawImage(p.sheet, col * FW, DIRS[p.dir] * FH, FW, FH, x - FW / 2, y - FH + 4, FW, FH);
+  }
+  // name tags last so furniture never covers them; green dot = you can hear them
+  const audible = people.filter(p => p !== me && hears(me, p));
+  for (const p of people) {
+    const x = Math.round(p.x), y = Math.round(p.y), label = p === me ? `${p.name} (คุณ)` : p.name;
+    g.font = '6px system-ui'; g.textAlign = 'center';
+    const w = g.measureText(label).width + 6;
+    g.fillStyle = p.color; g.fillRect(x - w / 2, y - FH + 2, w, 8);
+    g.fillStyle = '#fff'; g.fillText(label, x, y - FH + 8);
+    if (audible.includes(p)) { g.fillStyle = '#3ddc84'; g.fillRect(x - w / 2 - 6, y - FH + 4, 4, 4); }
+    if (p.invited) { g.font = '9px system-ui'; g.fillText('📅', x, y - FH - 2); }
+  }
+
+  const chips = audible.map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${p.name}</span>`).join('');
+  const html = myRoom?.private
+    ? `🔒 <b>${myRoom.sign[0]}</b> · ได้ยินเฉพาะคนในห้อง: ${chips || 'ยังไม่มีใครในห้อง'}`
+    : `🎧 คุยกับคนรอบตัว: ${chips || 'ไม่มีใครอยู่ใกล้'}`;
+  if (html !== voiceHTML) $('voiceText').innerHTML = voiceHTML = html; // only touch the DOM on change
+
+  requestAnimationFrame(frame);
+}
+world.onload = () => requestAnimationFrame(frame);
+</script>
+</body>
+</html>

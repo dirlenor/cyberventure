@@ -1,0 +1,14 @@
+# /etc/systemd/system/cyber-venture.service — keeps the server running and restarts it after a crash or reboot
+[Unit]
+Description=Cyber Venture world server
+After=network.target
+
+[Service]
+User=cyber
+WorkingDirectory=/opt/cyber-venture
+Environment=HOST=127.0.0.1 PORT=8770
+ExecStart=/usr/bin/node server/server.mjs
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

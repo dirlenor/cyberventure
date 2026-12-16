@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber Venture</title>
+<link rel="icon" href="../assets/ui/logo.png">
+<style>
+  body { margin: 0; background: #1b1722; color: #e8e2f0; font: 14px system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; }
+  canvas { image-rendering: pixelated; border-radius: 8px; width: min(1280px, calc(100vw - 32px)); display: block; }
+  p { opacity: .7; }
+  [hidden] { display: none !important; }
+  #stage { position: relative; }
+  .hud { position: absolute; display: flex; gap: 8px; align-items: center; }
+  #top { top: 10px; right: 10px; }
+  #brand { top: 8px; left: 10px; width: min(150px, 22%); pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+  #lobby .logo { width: min(340px, 70vw); justify-self: center; }
+  #toasts { top: 92px; left: 10px; flex-direction: column; align-items: stretch; width: min(340px, 45%); }
+  #voice { bottom: 10px; left: 10px; right: 10px; justify-content: space-between; background: rgba(27, 23, 34, .85); padding: 8px 12px; border-radius: 10px; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px; background: #2bb3a3; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; background: #2e2433; padding: 3px 10px; border-radius: 999px; font-size: 13px; margin: 2px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .toast { background: #f6ecdf; color: #2e2433; border-left: 5px solid var(--c, #2bb3a3); border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); animation: pop .25s ease-out; }
+  .toast button { display: block; margin-top: 8px; }
+  @keyframes pop { from { transform: translateY(-8px); opacity: 0; } }
+  dialog { border: 0; border-radius: 14px; padding: 20px; background: #f6ecdf; color: #2e2433; width: 320px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .5); }
+  #teamDlg { width: 420px; }
+  .member { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #e4d6cb; }
+  .member > div { flex: 1; min-width: 0; }
+  .member small { display: block; opacity: .6; overflow: hidden; text-overflow: ellipsis; }
+  .member button { padding: 4px 10px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #e4d6cb; }
+  .badge { background: #f2668b; border-radius: 999px; padding: 0 7px; margin-left: 4px; }
+  #waitStep { display: grid; gap: 10px; justify-items: center; max-width: 320px; }
+  #waitStep .ghost { color: inherit; border-color: #4a3f52; }
+  dialog label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  dialog input[type=text], dialog input[type=time] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; border-radius: 8px; border: 1px solid #d8c8bc; font: inherit; font-weight: 400; }
+  #invitees label { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-weight: 400; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
+  .ghost { background: transparent; color: #2e2433; border: 1px solid #d8c8bc; }
+  #lobby { position: absolute; inset: 0; background: rgba(27, 23, 34, .92); border-radius: 8px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 16px; }
+  #lobby h1 { margin: 0; font-size: 22px; }
+  #picks { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  #picks button { background: #2e2433; border: 2px solid var(--c); padding: 10px 14px 8px; display: grid; justify-items: center; gap: 4px; }
+  #picks .sprite { width: 72px; height: 96px; image-rendering: pixelated; background-size: 432px 384px; }
+  #login { display: grid; gap: 12px; justify-items: center; }
+  #google { display: flex; align-items: center; gap: 10px; background: #fff; color: #1f1f1f; font-weight: 600; padding: 10px 18px; border: 1px solid #dadce0; }
+  #pickStep { display: grid; gap: 16px; }
+  #lobbyMsg { min-height: 1.2em; color: #f5c542; }
+</style>
+</head>
+<body>
+<div>
+  <div id="stage">
+    <canvas id="c" width="640" height="384"></canvas>
+    <img id="brand" class="hud" src="../assets/ui/logo.png" alt="Cyber Venture" hidden>
+    <div id="toasts" class="hud"></div>
+    <div id="top" class="hud" hidden>
+      <span id="next" class="chip" hidden></span>
+      <button id="teamBtn" hidden>👥 ทีม <b id="pendingBadge" class="badge" hidden></b></button>
+      <button id="schedule" hidden>📅 นัดประชุม</button>
+      <button id="logout" style="background:#2e2433">ออกจากระบบ</button>
+    </div>
+    <div id="voice" class="hud" hidden>
+      <span id="voiceText"></span>
+      <span><button id="mic">🎙️ ไมค์เปิด</button> <button id="endMeeting" hidden>จบประชุม</button></span>
+    </div>
+    <div id="lobby">
+      <img class="logo" src="../assets/ui/logo.png" alt="Cyber Venture">
+      <div id="login" hidden>
+        <h1>เข้าสู่ระบบ</h1>
+        <button id="google"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/>
+          <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/>
+          <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
+        </svg>เข้าสู่ระบบด้วย Google</button>
+      </div>
+      <div id="waitStep" hidden>
+        <h1>ส่งคำขอเข้าทีมแล้ว</h1>
+        <p>รอหัวหน้าทีมอนุมัติ หน้านี้จะพาเข้าเกมเองทันทีที่ได้รับอนุมัติ</p>
+        <button id="switchAccount" class="ghost">ใช้บัญชีอื่น</button>
+      </div>
+      <div id="pickStep" hidden>
+        <h1>เลือกตัวละครของคุณ</h1>
+        <div id="picks"></div>
+      </div>
+      <div id="lobbyMsg"></div>
+      <a href="privacy.html" style="color:inherit;opacity:.6;font-size:12px">นโยบายความเป็นส่วนตัว</a>
+    </div>
+  </div>
+  <p>เดินด้วย WASD หรือปุ่มลูกศร · เข้าใกล้กันเพื่อคุย · ในห้องประชุมได้ยินเฉพาะคนในห้อง</p>
+</div>
+
+<dialog id="teamDlg">
+  <strong>👥 จัดการทีม</strong>
+  <div id="teamList"></div>
+  <form id="maxForm" class="row" style="justify-content:flex-start;align-items:center">
+    สมาชิกได้สูงสุด <input id="maxInput" type="number" min="1" max="50" style="width:64px;padding:6px;border-radius:8px;border:1px solid #d8c8bc"> คน
+    <button>บันทึก</button>
+  </form>
+  <div id="teamMsg" style="color:#c0392b;min-height:1.2em;margin-top:6px"></div>
+  <div class="row"><button class="ghost" onclick="this.closest('dialog').close()">ปิด</button></div>
+</dialog>
+
+<dialog id="dlg"><form method="dialog">
+  <strong>📅 นัดประชุม</strong>
+  <label>หัวข้อ <input type="text" name="topic" value="ประชุมทีม" required maxlength="80"></label>
+  <label>เวลา <input type="time" name="time" required></label>
+  <label>ผู้เข้าร่วม</label>
+  <div id="invitees"></div>
+  <div class="row">
+    <button class="ghost" value="cancel" formnovalidate>ยกเลิก</button>
+    <button class="ghost" value="soon">ทดสอบ: เริ่มใน 10 วิ</button>
+    <button value="ok">ส่งนัด</button>
+  </div>
+</form></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+// ponytail: plain canvas; the world art, maps and furniture match demo/walk.html (offline demo)
+const FW = 48, FH = 64, TILE = 32, SPEED = 70; // px per second
+const DIRS = { down: 0, left: 1, right: 2, up: 3 };      // sheet row order
+const IDLE = [0, 1], WALK = [2, 3, 4, 5];               // sheet columns
+const ASSETS = '../assets';
+
+function load(src) { const i = new Image(); i.src = src; return i; }
+const at = (tx, ty) => ({ x: tx * TILE + 16, y: ty * TILE + 24 });
+
+const CHARS = {
+  lead:     { name: 'Lead',     color: '#2bb3a3', spawn: [26, 8] },
+  designer: { name: 'Designer', color: '#8b5cc7', spawn: [13, 6] },
+  fashion:  { name: 'Fashion',  color: '#f2668b', spawn: [6, 6] },
+  bear:     { name: 'Bear',     color: '#e0a800', spawn: [16, 10] },
+};
+for (const [k, c] of Object.entries(CHARS)) c.sheet = load(`${ASSETS}/sprites/${k}.png`);
+
+// rooms: map '#' blocked '.' walkable (one char per tile); furniture [name, x centre, y bottom, [w, depth] footprint, layer]
+// private: only people inside the room hear each other
+const ROOMS = [
+  { name: 'team', sign: ['Design Studio', '#f2668b'], tx: 0, ty: 0, map: `
+####################
+####################
+####################
+#..................#
+#..................#
+#..................#
+#..................#
+#..............#####
+#.............######
+#..................#
+#..................#
+#########..#########`, furniture: [
+    ['desk_teal', 80, 170, [60, 30]], ['desk_purple', 200, 170, [60, 30]],
+    ['desk_coral', 320, 170, [60, 30]], ['desk_yellow', 440, 170, [60, 30]],
+    ['quest_board', 110, 262, [80, 10]],
+    ['rug', 330, 300, null, 'floor'], ['sofa', 330, 245, [70, 22]], ['coffee_table', 330, 300, [50, 18]],
+    ['lamp', 395, 240, [14, 8]], ['bookshelf', 215, 350, [78, 20]],
+    ['plant_1', 45, 348, [20, 8]], ['plant_2', 78, 348, [20, 8]], ['plant_3', 112, 350, [22, 8]], ['plant_4', 148, 350, [24, 8]],
+    ['boba_bar', 530, 300, [96, 20]],
+  ] },
+  { name: 'lead', sign: ['Lead Room', '#2bb3a3'], tx: 20, ty: 2, map: `
+############
+############
+############
+#..........#
+#..........#
+#..........#
+#..........#
+#..........#
+#..........#
+#####..#####`, furniture: [
+    ['lead_desk', 100, 200, [110, 45]], ['lead_lamp', 185, 150, [12, 6]],
+    ['display_shelf', 300, 160, [76, 22]], ['record_cabinet', 300, 215, [70, 20]],
+    ['talk_set', 95, 280, [100, 24]],
+    ['lead_rug', 290, 285, null, 'floor'], ['beanbag', 285, 275, [40, 16]],
+    ['fig_plant', 338, 287, [20, 8]],
+  ] },
+  { name: 'meeting', sign: ['Meeting Room', '#5b8def'], private: true, tx: 32, ty: 2, map: `
+##############
+##############
+##############
+##############
+#............#
+#............#
+#............#
+#............#
+#............#
+######..######`, furniture: [
+    ['meeting_table', 224, 236, [104, 60]], ['whiteboard', 362, 214, [60, 10]],
+    ['plant_3', 52, 160, [22, 8]], ['plant_4', 396, 284, [24, 8]],
+  ],
+    seats: [[224, 256], [156, 192], [292, 192], [156, 226], [292, 226], [181, 256], [267, 256]] },
+];
+for (const r of ROOMS) { r.rows = r.map.trim().split('\n'); r.w = r.rows[0].length; r.h = r.rows.length; }
+const CORRIDOR_ROW = 12;
+const MAP_W = Math.max(...ROOMS.map(r => r.tx + r.w));
+const MAP = Array.from({ length: CORRIDOR_ROW + 3 }, () => Array(MAP_W).fill('#'));
+for (const r of ROOMS) r.rows.forEach((row, y) => [...row].forEach((c, x) => MAP[r.ty + y][r.tx + x] = c));
+for (const y of [CORRIDOR_ROW, CORRIDOR_ROW + 1]) for (let x = 1; x < MAP_W - 1; x++) MAP[y][x] = '.';
+const world = load(`${ASSETS}/rooms/world.png`);
+
+const SIGNS = ROOMS.map(r => ({ label: r.sign[0], color: r.sign[1],
+  right: (r.tx + r.rows.at(-1).indexOf('.')) * TILE - 10, y: (r.ty + r.h) * TILE - 24 }));
+function drawSign(s) {
+  g.font = 'bold 7px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const w = Math.ceil(g.measureText(s.label).width) + 14, x = s.right - w;
+  g.fillStyle = '#2e2433'; g.fillRect(x - 1, s.y - 1, w + 2, 15);
+  g.fillStyle = '#f6ecdf'; g.fillRect(x, s.y, w, 13);
+  g.fillStyle = s.color; g.fillRect(x, s.y, 4, 13);
+  g.fillStyle = '#2e2433'; g.fillText(s.label, x + 8, s.y + 7);
+  g.textBaseline = 'alphabetic';
+}
+const FURNITURE = ROOMS.flatMap(r => r.furniture.map(([name, x, y, block, layer]) => ({
+  img: load(`${ASSETS}/furniture/${name}.png`), name, x: x + r.tx * TILE, y: y + r.ty * TILE, block, layer,
+})));
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const cv = $('c'), g = cv.getContext('2d');
+g.imageSmoothingEnabled = false;
+const keys = {};
+addEventListener('keydown', e => { if (!e.target.closest?.('input, textarea') && !$('dlg').open) keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+const open = (x, y) => MAP[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === '.';
+const hitsFurniture = (x, y) => FURNITURE.some(f => f.block &&
+  Math.abs(x - f.x) < f.block[0] / 2 && y <= f.y && y > f.y - f.block[1]);
+const canStand = (x, y) => open(x - 5, y) && open(x + 5, y) && !hitsFurniture(x - 5, y) && !hitsFurniture(x + 5, y);
+const roomAt = p => ROOMS.find(r => {
+  const tx = Math.floor(p.x / TILE) - r.tx, ty = Math.floor(p.y / TILE) - r.ty;
+  return tx >= 0 && tx < r.w && ty >= 0 && ty < r.h;
+});
+
+// ---------- network ----------
+// ponytail: random id per tab, no accounts yet; sign-in comes with the real backend
+const myId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const send = (type, data = {}) => fetch(`/send?id=${myId}`, { method: 'POST', body: JSON.stringify({ type, ...data }) });
+const others = new Map(); // id -> person
+let me = null, meeting = null;
+
+function person(p) {
+  const c = CHARS[p.char];
+  return { ...p, name: p.user || c.name, color: c.color, sheet: c.sheet, t: 0, tx: p.x, ty: p.y };
+}
+
+let account = null; // { name, lead } of whoever signed in on this browser
+function connect() {
+  const es = new EventSource(`/events?id=${myId}`);
+  es.onmessage = onEvent;
+  es.onerror = () => { if (me) toast('⚠️ หลุดจากเซิร์ฟเวอร์ กำลังต่อใหม่… (ถ้าไม่หาย ให้รีเฟรชหน้า)', '#f2668b'); };
+}
+function onEvent(e) {
+  const m = JSON.parse(e.data);
+  if (m.type === 'hello') {
+    others.clear();
+    for (const p of m.players) others.set(p.id, person(p));
+    meeting = m.meeting;
+    renderPicks();
+  }
+  if (m.type === 'join') { others.set(m.player.id, person(m.player)); renderPicks(); }
+  if (m.type === 'leave') { others.delete(m.id); hangUp(m.id); renderPicks(); }
+  if (m.type === 'move') {
+    const p = others.get(m.id);
+    if (p) Object.assign(p, { tx: m.x, ty: m.y, dir: m.dir, moving: m.moving });
+  }
+  if (m.type === 'meeting') onMeeting(m);
+  if (m.type === 'signal') onSignal(m.from, m.data);
+  if (m.type === 'request') { toast(`🙋 ${m.name} ขอเข้าทีม`, '#f2668b', ['ดูคำขอ', () => $('teamBtn').click()]); refreshTeam(); }
+  if (m.type === 'team') refreshTeam();
+}
+// ponytail: a reconnect gets a fresh EventSource session but the old id is gone server-side; refresh rejoins
+
+// ---------- lobby ----------
+function signedIn(u) {
+  account = u;
+  $('login').hidden = true; $('lobbyMsg').textContent = '';
+  if (u.status === 'pending') { // wait here; check every few seconds whether the lead said yes
+    $('waitStep').hidden = false;
+    const t = setInterval(async () => {
+      const r = await fetch('/me');
+      if (!r.ok) { clearInterval(t); location.reload(); return; } // rejected or removed
+      const now = await r.json();
+      if (now.status === 'approved') { clearInterval(t); $('waitStep').hidden = true; signedIn(now); }
+      if (now.status === 'rejected') { clearInterval(t); $('waitStep').hidden = true; $('lobbyMsg').textContent = 'หัวหน้าทีมยังไม่อนุมัติบัญชีนี้'; }
+    }, 4000);
+    return;
+  }
+  if (u.status === 'rejected') { $('lobbyMsg').textContent = 'หัวหน้าทีมยังไม่อนุมัติบัญชีนี้'; $('waitStep').hidden = false; $('waitStep').querySelector('h1').hidden = true; $('waitStep').querySelector('p').hidden = true; return; }
+  $('pickStep').hidden = false;
+  connect();
+}
+$('switchAccount').onclick = async () => { await fetch('/logout', { method: 'POST' }); location.reload(); };
+// Google sign-in through Supabase: Supabase sends Google's answer back here, we hand its token
+// to our server once, and from then on our server's own cookie keeps you signed in
+let sb = null;
+(async () => {
+  const me = await fetch('/me');
+  if (me.ok) return signedIn(await me.json());
+  const cfg = await (await fetch('/config')).json();
+  if (!cfg.url) { $('lobbyMsg').textContent = 'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า Supabase'; return; }
+  sb = supabase.createClient(cfg.url, cfg.key);
+  const { data: { session } } = await sb.auth.getSession(); // set when we just came back from Google
+  history.replaceState(null, '', location.pathname);           // drop the tokens from the address bar
+  if (session) {
+    const r = await fetch('/login', { method: 'POST', body: JSON.stringify({ access_token: session.access_token }) });
+    const body = await r.json();
+    await sb.auth.signOut({ scope: 'local' }); // our cookie takes over; also lets a wrong account pick again
+    if (r.ok) return signedIn(body);
+    $('lobbyMsg').textContent = body.error;
+  }
+  $('login').hidden = false;
+})();
+$('google').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/app/', queryParams: { prompt: 'select_account' } } });
+// ---------- team panel (lead) ----------
+const STATUS = { approved: 'สมาชิก', pending: 'รออนุมัติ', rejected: 'ไม่อนุมัติ' };
+async function refreshTeam() {
+  if (!account?.lead) return;
+  const t = await (await fetch('/team')).json();
+  const pending = t.people.filter(p => p.status === 'pending').length;
+  const members = t.people.filter(p => p.status === 'approved').length;
+  $('pendingBadge').hidden = !pending; $('pendingBadge').textContent = pending;
+  if (document.activeElement !== $('maxInput')) $('maxInput').value = t.maxMembers;
+  const order = { pending: 0, approved: 1, rejected: 2 };
+  $('teamList').innerHTML = `<p style="margin:8px 0">สมาชิก ${members}/${t.maxMembers} คน</p>` +
+    t.people.sort((a, b) => order[a.status] - order[b.status]).map(p => `
+    <div class="member">
+      <div><b>${esc(p.name)}</b>${p.online ? ' 🟢' : ''}<small>${esc(p.email)}</small></div>
+      <span class="tag">${p.lead ? 'หัวหน้าทีม' : STATUS[p.status]}</span>
+      ${p.lead ? '' : p.status === 'approved'
+        ? `<button class="ghost" data-act="remove" data-email="${esc(p.email)}">นำออก</button>`
+        : `<button data-act="approve" data-email="${esc(p.email)}" ${members >= t.maxMembers ? 'disabled title="เต็มโควตา"' : ''}>อนุมัติ</button>
+           <button class="ghost" data-act="${p.status === 'pending' ? 'reject' : 'remove'}" data-email="${esc(p.email)}">${p.status === 'pending' ? 'ปฏิเสธ' : 'ลบ'}</button>`}
+    </div>`).join('');
+}
+async function teamPost(body) {
+  const r = await fetch('/team', { method: 'POST', body: JSON.stringify(body) });
+  $('teamMsg').textContent = r.ok ? '' : (await r.json()).error || 'ทำไม่สำเร็จ';
+  refreshTeam();
+}
+$('teamBtn').onclick = () => { $('teamMsg').textContent = ''; refreshTeam(); $('teamDlg').showModal(); };
+$('teamList').onclick = e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'remove' && !confirm(`นำ ${b.dataset.email} ออกจากทีม?`)) return;
+  teamPost({ action: b.dataset.act, email: b.dataset.email });
+};
+$('maxForm').onsubmit = e => { e.preventDefault(); teamPost({ action: 'max', max: +$('maxInput').value }); };
+
+$('logout').onclick = async () => { await fetch('/logout', { method: 'POST' }); location.reload(); };
+
+function renderPicks() {
+  if (me) return;
+  const taken = new Set([...others.values()].map(p => p.char));
+  $('picks').innerHTML = Object.entries(CHARS).map(([k, c]) => {
+    const why = taken.has(k) ? 'ออนไลน์อยู่' : k === 'lead' && !account.lead ? 'เฉพาะหัวหน้าทีม' : '';
+    return `<button data-char="${k}" style="--c:${c.color}" ${why ? 'disabled' : ''}>
+      <span class="sprite" style="background-image:url(${c.sheet.src})"></span>
+      ${c.name}${why ? ` · ${why}` : ''}</button>`;
+  }).join('');
+}
+$('picks').onclick = async e => {
+  const b = e.target.closest('button[data-char]');
+  if (!b) return;
+  const char = b.dataset.char;
+  $('lobbyMsg').textContent = 'กำลังขอใช้ไมโครโฟน…';
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { mic = null; }
+  const res = await send('join', { char });
+  if (!res.ok) {
+    $('lobbyMsg').textContent = (await res.json().catch(() => null))?.error || 'เข้าไม่ได้ ลองรีเฟรชหน้า';
+    mic?.getTracks().forEach(t => t.stop()); mic = null;
+    return;
+  }
+  me = { ...person({ id: myId, user: account.name, char, ...at(...CHARS[char].spawn), dir: 'down', moving: false }), you: true };
+  sendMove(true);
+  $('lobby').hidden = true; $('brand').hidden = false; $('top').hidden = false; $('voice').hidden = false;
+  $('schedule').hidden = !account.lead;
+  $('teamBtn').hidden = !account.lead;
+  refreshTeam();
+  $('mic').hidden = !mic;
+  if (!mic) toast(window.isSecureContext ? '🔇 ไม่ได้อนุญาตไมโครโฟน: ฟังได้อย่างเดียว' : '🔇 ไมค์ใช้ได้เฉพาะลิงก์ https: ตอนนี้ฟังได้อย่างเดียว', '#e0a800');
+  for (const id of others.keys()) call(id); // the newcomer dials everyone already here
+  if (meeting && involved(meeting)) onMeeting({ meeting, event: meeting.live ? 'start' : 'invite' });
+};
+
+let lastSent = 0, sentState = '';
+function sendMove(force) {
+  const state = `${Math.round(me.x)},${Math.round(me.y)},${me.dir},${me.moving}`;
+  if (state === sentState || (!force && performance.now() - lastSent < 90)) return;
+  sentState = state; lastSent = performance.now();
+  send('move', { x: Math.round(me.x), y: Math.round(me.y), dir: me.dir, moving: !!me.moving });
+}
+
+// ---------- voice: one WebRTC link per pair of people (fine for a small team) ----------
+// ponytail: full mesh, ~4-8 people max; switch to LiveKit (an SFU) when the team grows
+let mic = null;
+const peers = new Map(); // id -> { pc, audio, pending }
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+function peer(id) {
+  if (peers.has(id)) return peers.get(id);
+  const pc = new RTCPeerConnection({ iceServers: ICE });
+  const audio = new Audio(); audio.autoplay = true;
+  pc.ontrack = e => { audio.srcObject = e.streams[0] || new MediaStream([e.track]); audio.play().catch(() => {}); };
+  pc.onicecandidate = e => e.candidate && send('signal', { to: id, data: { ice: e.candidate } });
+  const p = { pc, audio, pending: [] };
+  peers.set(id, p);
+  return p;
+}
+async function call(id) {
+  const { pc } = peer(id);
+  pc.addTransceiver(mic?.getAudioTracks()[0] || 'audio', { direction: 'sendrecv', streams: mic ? [mic] : [] });
+  await pc.setLocalDescription();
+  send('signal', { to: id, data: { sdp: pc.localDescription } });
+}
+async function onSignal(from, data) {
+  const p = peer(from), { pc } = p;
+  if (data.sdp) {
+    await pc.setRemoteDescription(data.sdp);
+    if (data.sdp.type === 'offer') {
+      const t = pc.getTransceivers()[0];
+      if (mic) { await t.sender.replaceTrack(mic.getAudioTracks()[0]); }
+      t.direction = 'sendrecv';
+      await pc.setLocalDescription();
+      send('signal', { to: from, data: { sdp: pc.localDescription } });
+    }
+    // candidates can overtake the offer/answer (separate HTTP requests): apply the ones that waited
+    for (const c of p.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+  } else if (data.ice) {
+    if (pc.remoteDescription) await pc.addIceCandidate(data.ice).catch(() => {});
+    else p.pending.push(data.ice);
+  }
+}
+function hangUp(id) {
+  const p = peers.get(id);
+  if (!p) return;
+  p.pc.close(); p.audio.srcObject = null; peers.delete(id);
+}
+$('mic').onclick = () => {
+  const t = mic?.getAudioTracks()[0];
+  if (!t) return;
+  t.enabled = !t.enabled;
+  $('mic').textContent = t.enabled ? '🎙️ ไมค์เปิด' : '🔇 ปิดไมค์';
+  $('mic').style.background = t.enabled ? '' : '#6b5f73';
+};
+
+// who you can hear: same private room, or close enough in open areas (volume fades with distance)
+const HEAR = 100;
+function volume(a, b) {
+  const ra = roomAt(a), rb = roomAt(b);
+  if (ra?.private || rb?.private) return ra === rb ? 1 : 0;
+  const d = Math.hypot(a.x - b.x, a.y - b.y);
+  return d < HEAR ? Math.min(1, 1.4 - d / HEAR) : 0;
+}
+
+// ---------- meetings ----------
+const MEETING_ROOM = ROOMS.find(r => r.name === 'meeting');
+const seatAt = i => { const [x, y] = MEETING_ROOM.seats[i]; return { x: x + MEETING_ROOM.tx * TILE, y: y + MEETING_ROOM.ty * TILE }; };
+const involved = m => me && (me.char === m.organizer || m.attendees.includes(me.char));
+const fmt = t => new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+const dur = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s < 60 ? `${s} วิ` : `${Math.ceil(s / 60)} นาที`; };
+const names = chars => chars.map(c => CHARS[c].name).join(', ');
+
+function toast(text, color, action) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.style.setProperty('--c', color); el.textContent = text;
+  if (action) {
+    const b = document.createElement('button');
+    b.textContent = action[0];
+    b.onclick = () => { action[1](); el.remove(); };
+    el.append(b);
+  }
+  $('toasts').prepend(el);
+  setTimeout(() => el.remove(), action ? 30000 : 8000);
+}
+function onMeeting({ meeting: m, event, topic }) {
+  const was = meeting;
+  meeting = m;
+  if (!me) return;
+  if (event === 'end') { if (was && involved(was)) toast(`✅ จบประชุม "${topic}" แล้ว`, '#2bb3a3'); return; }
+  if (!involved(m)) return;
+  if (event === 'invite') toast(me.char === m.organizer
+    ? `📨 ส่งนัด "${m.topic}" ถึง ${names(m.attendees) || 'ไม่มีใคร'} แล้ว`
+    : `📅 ${CHARS[m.organizer].name} นัดประชุม "${m.topic}" เวลา ${fmt(m.when)} ที่ Meeting Room`, '#5b8def');
+  if (event === 'reminder') toast(`⏰ อีก 1 นาที ประชุม "${m.topic}" ที่ Meeting Room`, '#e0a800');
+  if (event === 'start') toast(`🔔 ถึงเวลาประชุม "${m.topic}" แล้ว`, '#5b8def', ['🚶 พาไปห้องประชุม', walkToMeeting]);
+}
+function walkToMeeting() {
+  if (!meeting) return;
+  const i = me.char === meeting.organizer ? 0 : 1 + meeting.attendees.indexOf(me.char);
+  me.path = findPath(me, seatAt(Math.max(0, i)));
+}
+
+$('schedule').onclick = () => {
+  const soon = new Date(Date.now() + 5 * 60000);
+  const f = $('dlg').querySelector('form');
+  f.elements.time.value = `${String(soon.getHours()).padStart(2, '0')}:${String(soon.getMinutes()).padStart(2, '0')}`;
+  const online = new Set([...others.values()].map(p => p.char));
+  $('invitees').innerHTML = Object.entries(CHARS).filter(([k]) => k !== 'lead').map(([k, c]) =>
+    `<label><input type="checkbox" name="who" value="${k}" checked><span class="dot" style="background:${c.color}"></span>
+     ${c.name} <small style="opacity:.6">${online.has(k) ? '· ออนไลน์' : '· ยังไม่เข้า (จะเห็นนัดตอนเข้ามา)'}</small></label>`).join('');
+  $('dlg').returnValue = '';
+  $('dlg').showModal();
+};
+$('dlg').addEventListener('close', () => {
+  const how = $('dlg').returnValue;
+  if (how !== 'ok' && how !== 'soon') return;
+  const f = $('dlg').querySelector('form');
+  let when;
+  if (how === 'soon') when = Date.now() + 10000;
+  else {
+    const [h, m] = f.elements.time.value.split(':').map(Number), d = new Date();
+    d.setHours(h, m, 0, 0);
+    when = d.getTime() < Date.now() ? d.getTime() + 864e5 : d.getTime(); // a time already past means tomorrow
+  }
+  // ponytail: times use each browser's clock; fine on one team's synced machines
+  send('schedule', { topic: f.elements.topic.value.trim(), when, attendees: [...f.querySelectorAll('input[name=who]:checked')].map(i => i.value) });
+});
+$('endMeeting').onclick = () => send('end');
+
+setInterval(() => {
+  $('next').hidden = !meeting;
+  $('endMeeting').hidden = !(meeting?.live && account?.lead);
+  if (meeting) $('next').textContent = meeting.live ? `🟢 กำลังประชุม: ${meeting.topic}`
+    : `📅 ${meeting.topic} · ${fmt(meeting.when)} · อีก ${dur(meeting.when - Date.now())}`;
+}, 500);
+
+// ---------- walking ----------
+function findPath(p, to) {
+  const key = (x, y) => y * MAP_W + x;
+  const sx = Math.floor(p.x / TILE), sy = Math.floor(p.y / TILE);
+  const gx = Math.floor(to.x / TILE), gy = Math.floor(to.y / TILE);
+  // a step is fine only if the whole straight line between the two tile centres is free
+  const ok = (x, y, fx, fy) => {
+    const a = fx === sx && fy === sy ? p : at(fx, fy), b = at(x, y);
+    for (let k = 1; k <= 8; k++) if (!canStand(a.x + (b.x - a.x) * k / 8, a.y + (b.y - a.y) * k / 8)) return false;
+    return true;
+  };
+  const prev = new Map([[key(sx, sy), null]]), queue = [[sx, sy]];
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    if (x === gx && y === gy) {
+      const path = [to];
+      for (let c = [x, y]; prev.get(key(...c)); c = prev.get(key(...c))) path.unshift(at(...c));
+      return path;
+    }
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]])
+      if (!prev.has(key(nx, ny)) && ok(nx, ny, x, y)) { prev.set(key(nx, ny), [x, y]); queue.push([nx, ny]); }
+  }
+  return null;
+}
+function control(dt) {
+  if (!$('dlg').open) {
+    const d = [(keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0),
+               (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0)];
+    if (d[0] || d[1]) { me.path = null; return d; } // keys always win over auto-walk
+  }
+  if (!me.path) return [0, 0];
+  const wp = me.path[0], gx = wp.x - me.x, gy = wp.y - me.y, step = SPEED * dt + 0.5;
+  if (Math.abs(gx) <= step && Math.abs(gy) <= step) {
+    if (canStand(wp.x, wp.y)) { me.x = wp.x; me.y = wp.y; }
+    me.swap = false; me.stuck = 0;
+    me.path.shift();
+    if (!me.path.length) { me.path = null; me.dir = 'up'; }
+    return [0, 0];
+  }
+  const xFirst = (Math.abs(gx) > step) !== !!me.swap || Math.abs(gy) <= step;
+  return xFirst && Math.abs(gx) > step ? [Math.sign(gx), 0] : [0, Math.sign(gy)];
+}
+
+// ---------- frame ----------
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+let voiceHTML = '', last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  requestAnimationFrame(frame);
+  if (!me) { // lobby: just show the world behind the picker
+    g.setTransform(1, 0, 0, 1, -400, -60); g.drawImage(world, 0, 0); return;
+  }
+
+  const [dx, dy] = control(dt);
+  me.moving = !!(dx || dy);
+  if (me.moving) {
+    me.dir = dx ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    const n = Math.hypot(dx, dy), sx = dx / n * SPEED * dt, sy = dy / n * SPEED * dt, bx = me.x, by = me.y;
+    if (canStand(me.x + sx, me.y)) me.x += sx;
+    if (canStand(me.x, me.y + sy)) me.y += sy;
+    if (me.x === bx && me.y === by) {
+      me.moving = false;
+      if (me.path) { me.swap = !me.swap; if (++me.stuck > 20) { me.stuck = 0; me.path = findPath(me, me.path.at(-1)); } }
+    }
+  }
+  me.t += dt;
+  sendMove(!me.moving);
+  for (const p of others.values()) { // glide toward the last position the network told us
+    const k = Math.min(1, dt * 12);
+    p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.t += dt;
+  }
+
+  const camX = Math.round(clamp(me.x - cv.width / 2, 0, world.width - cv.width));
+  const camY = Math.round(clamp(me.y - 32 - cv.height / 2, 0, world.height - cv.height));
+  g.setTransform(1, 0, 0, 1, -camX, -camY);
+  const drawFurniture = f => g.drawImage(f.img, Math.round(f.x - f.img.width / 2), f.y - f.img.height);
+  g.drawImage(world, 0, 0);
+  SIGNS.forEach(drawSign);
+  FURNITURE.filter(f => f.layer === 'floor').forEach(drawFurniture);
+
+  const myRoom = roomAt(me);
+  if (!myRoom?.private) {
+    g.strokeStyle = 'rgba(43,179,163,.5)'; g.setLineDash([3, 3]);
+    g.beginPath(); g.ellipse(me.x, me.y - 2, HEAR, HEAR * .6, 0, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([]);
+  }
+
+  const people = [me, ...others.values()];
+  const things = [...FURNITURE.filter(f => f.layer !== 'floor'), ...people].sort((a, b) => a.y - b.y);
+  for (const t of things) {
+    if (!t.sheet) { drawFurniture(t); continue; }
+    const x = Math.round(t.x), y = Math.round(t.y);
+    g.fillStyle = 'rgba(60,40,80,.25)';
+    g.beginPath(); g.ellipse(x, y - 2, 9, 3, 0, 0, Math.PI * 2); g.fill();
+    const seq = t.moving ? WALK : IDLE, fps = t.moving ? 8 : 2;
+    g.drawImage(t.sheet, seq[Math.floor(t.t * fps) % seq.length] * FW, (DIRS[t.dir] ?? 0) * FH, FW, FH, x - FW / 2, y - FH + 4, FW, FH);
+  }
+
+  // voice volume follows the room rules; green dot on the name tag = you can hear them
+  const audible = [];
+  for (const [id, p] of others) {
+    const v = volume(me, p), a = peers.get(id)?.audio;
+    if (a) a.volume = v;
+    if (v > 0) audible.push(p);
+  }
+  for (const p of people) {
+    const x = Math.round(p.x), y = Math.round(p.y), label = p === me ? `${p.name} (คุณ)` : p.name;
+    g.font = '6px system-ui'; g.textAlign = 'center';
+    const w = g.measureText(label).width + 6;
+    g.fillStyle = p.color; g.fillRect(x - w / 2, y - FH + 2, w, 8);
+    g.fillStyle = '#fff'; g.fillText(label, x, y - FH + 8);
+    if (audible.includes(p)) { g.fillStyle = '#3ddc84'; g.fillRect(x - w / 2 - 6, y - FH + 4, 4, 4); }
+    if (meeting && !meeting.live && meeting.attendees.includes(p.char)) { g.font = '9px system-ui'; g.fillText('📅', x, y - FH - 2); }
+  }
+
+  const chips = audible.map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('');
+  const html = myRoom?.private
+    ? `🔒 <b>${myRoom.sign[0]}</b> · ได้ยินเฉพาะคนในห้อง: ${chips || 'ยังไม่มีใครในห้อง'}`
+    : `🎧 คุยกับคนรอบตัว: ${chips || 'ไม่มีใครอยู่ใกล้'}`;
+  if (html !== voiceHTML) $('voiceText').innerHTML = voiceHTML = html;
+}
+world.onload = () => requestAnimationFrame(frame);
+</script>
+</body>
+</html>

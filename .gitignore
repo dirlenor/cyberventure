@@ -1,0 +1,8 @@
+# secrets and live data: stay on each machine, never in git
+server/secret.key
+server/users.json
+server/settings.json
+server/meeting.json
+server/supabase.json
+.claude/
+.DS_Store

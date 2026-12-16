@@ -1,0 +1,6 @@
+# /etc/caddy/Caddyfile — replace the domain; Caddy gets the HTTPS certificate by itself
+cyber.example.com {
+	reverse_proxy 127.0.0.1:8770 {
+		flush_interval -1  # live updates (Server-Sent Events) go out immediately
+	}
+}
