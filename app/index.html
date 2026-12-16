@@ -294,8 +294,9 @@ function person(p) {
 }
 
 let account = null; // { name, lead } of whoever signed in on this browser
+let es = null;
 function connect() {
-  const es = new EventSource(`/events?id=${myId}`);
+  es = new EventSource(`/events?id=${myId}`);
   es.onmessage = onEvent;
   es.onerror = () => { if (me) toast('⚠️ หลุดจากเซิร์ฟเวอร์ กำลังต่อใหม่… (ถ้าไม่หาย ให้รีเฟรชหน้า)', '#f2668b'); };
 }
@@ -319,6 +320,15 @@ function onEvent(e) {
   }
   if (m.type === 'meeting') onMeeting(m);
   if (m.type === 'signal') onSignal(m.from, m.data);
+  if (m.type === 'replaced') { // opened again in another tab / device: this one steps aside for good
+    es.close();
+    for (const id of [...peers.keys()]) hangUp(id);
+    mic?.getTracks().forEach(t => t.stop());
+    me = null;
+    for (const id of ['top', 'voice', 'joy', 'brand', 'pickStep', 'login', 'waitStep']) $(id).hidden = true;
+    $('lobby').hidden = false;
+    $('lobbyMsg').innerHTML = 'บัญชีนี้เปิดเกมในแท็บหรือเครื่องอื่นแล้ว<br><button onclick="location.reload()" style="margin-top:10px">ใช้ที่นี่แทน</button>';
+  }
   if (m.type === 'request') { toast(`🙋 ${m.name} ขอเข้าทีม`, '#f2668b', ['ดูคำขอ', () => $('teamBtn').click()]); refreshTeam(); }
   if (m.type === 'team') refreshTeam();
 }

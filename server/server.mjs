@@ -108,6 +108,11 @@ const saveMeeting = () => meeting ? fs.writeFileSync(MEETING_FILE, JSON.stringif
 const players = () => [...clients.values()].filter(c => c.player).map(c => c.player);
 function push(c, msg) { c.res.write(`data: ${JSON.stringify(msg)}\n\n`); }
 function broadcast(msg, except) { for (const [id, c] of clients) if (id !== except) push(c, msg); }
+function drop(id) {
+  const c = clients.get(id);
+  clients.delete(id);
+  if (c?.player) broadcast({ type: 'leave', id });
+}
 function toLead(msg) { for (const c of clients.values()) if (c.user.lead) push(c, msg); }
 
 // team panel (lead only): approve / reject / remove people, set the member limit
@@ -223,15 +228,13 @@ http.createServer(async (req, res) => {
     if (user?.status !== 'approved') return res.writeHead(401).end();
     if (!id || clients.has(id)) return res.writeHead(400).end();
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+    // newest connection of an account wins: after a reload the old one can linger behind
+    // nginx/Cloudflare for a while, and it would still hold the character
+    for (const [oid, c] of clients) if (c.user.email === user.email) { push(c, { type: 'replaced' }); c.res.end(); drop(oid); }
     clients.set(id, { res, user, player: null });
     push(clients.get(id), { type: 'hello', players: players(), meeting });
     const ping = setInterval(() => res.write(': ping\n\n'), 20000); // keeps proxies/tunnels from closing it
-    req.on('close', () => {
-      clearInterval(ping);
-      const had = clients.get(id)?.player;
-      clients.delete(id);
-      if (had) broadcast({ type: 'leave', id });
-    });
+    req.on('close', () => { clearInterval(ping); if (clients.get(id)?.res === res) drop(id); });
     return;
   }
 
