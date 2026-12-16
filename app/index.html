@@ -74,6 +74,7 @@
       <button id="teamBtn" hidden>👥 ทีม <b id="pendingBadge" class="badge" hidden></b></button>
       <button id="schedule" hidden>📅 นัดประชุม</button>
       <button id="fs" title="เต็มจอ" hidden>⛶</button>
+      <button id="repick" style="background:#2e2433">เปลี่ยนตัว</button>
       <button id="logout" style="background:#2e2433">ออกจากระบบ</button>
     </div>
     <div id="joy" class="hud" hidden><i></i></div>
@@ -305,6 +306,10 @@ function onEvent(e) {
     for (const p of m.players) others.set(p.id, person(p));
     meeting = m.meeting;
     renderPicks();
+    // straight back in as last time's character, unless they asked to pick again or it's in use
+    const mine = !me && !sessionStorage.repick && account.char && $('picks').querySelector(`button[data-char="${account.char}"]:not(:disabled)`);
+    delete sessionStorage.repick;
+    if (mine) mine.click();
   }
   if (m.type === 'join') { others.set(m.player.id, person(m.player)); renderPicks(); }
   if (m.type === 'leave') { others.delete(m.id); hangUp(m.id); renderPicks(); }
@@ -395,6 +400,10 @@ $('teamList').onclick = e => {
 };
 $('maxForm').onsubmit = e => { e.preventDefault(); teamPost({ action: 'max', max: +$('maxInput').value }); };
 
+// auto-join happens without a tap, and some browsers hold back sound until the first one
+addEventListener('pointerdown', () => { for (const p of peers.values()) p.audio.play().catch(() => {}); });
+addEventListener('keydown', () => { for (const p of peers.values()) p.audio.play().catch(() => {}); });
+$('repick').onclick = () => { sessionStorage.repick = 1; location.reload(); };
 $('logout').onclick = async () => { await fetch('/logout', { method: 'POST' }); location.reload(); };
 
 function renderPicks() {
@@ -677,7 +686,9 @@ function frame(now) {
   const audible = [];
   for (const [id, p] of others) {
     const v = volume(me, p), a = peers.get(id)?.audio;
-    if (a) a.volume = v;
+    // iPhone/iPad Safari ignore .volume (always full), so out of range must be a hard mute;
+    // .volume still fades it where the browser supports it
+    if (a) { a.muted = v === 0; a.volume = v; }
     if (v > 0) audible.push(p);
   }
   for (const p of people) {

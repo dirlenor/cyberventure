@@ -71,7 +71,7 @@ function userFrom(req) {
   if (!sameHex(mac, sign(body))) return null;
   const { email, name, exp } = JSON.parse(Buffer.from(body, 'base64url'));
   const u = users()[email]; // someone removed from the team stops working right away
-  return u && exp > Date.now() ? { email, name, lead: !!u.lead, status: statusOf(u) } : null;
+  return u && exp > Date.now() ? { email, name, lead: !!u.lead, status: statusOf(u), char: u.char } : null;
 }
 // Secure when it came in over HTTPS (Caddy on the VPS says so in x-forwarded-proto)
 const cookie = (req, v, age) => `sid=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
@@ -143,6 +143,8 @@ const handlers = {
     if ([...clients.values()].some(x => x.player && x.user.email === c.user.email)) return [409, 'บัญชีนี้เข้าอยู่แล้วในอีกแท็บหรืออีกเครื่อง'];
     if (players().some(p => p.char === char)) return [409, 'มีคนใช้ตัวนี้อยู่แล้ว เลือกตัวอื่นนะ'];
     c.player = { id, user: c.user.name, char, x: 0, y: 0, dir: 'down', moving: false };
+    const all = users(); // remember it: next visit goes straight in as this character
+    if (all[c.user.email] && all[c.user.email].char !== char) { all[c.user.email].char = char; saveUsers(all); }
     broadcast({ type: 'join', player: c.player }, id);
   },
   move(id, c, { x, y, dir, moving }) {
@@ -207,7 +209,7 @@ http.createServer(async (req, res) => {
   }
   if (url.pathname === '/logout' && req.method === 'POST') return json(res, 204, null, { 'set-cookie': cookie(req, '', 0) });
   if (url.pathname === '/config') return json(res, 200, SUPABASE ? { url: SUPABASE.url, key: SUPABASE.key } : {});
-  if (url.pathname === '/me') { const u = userFrom(req); return u ? json(res, 200, { name: u.name, lead: u.lead, status: u.status }) : json(res, 401); }
+  if (url.pathname === '/me') { const u = userFrom(req); return u ? json(res, 200, { name: u.name, lead: u.lead, status: u.status, char: u.char }) : json(res, 401); }
   if (url.pathname === '/team') {
     const u = userFrom(req);
     if (!u?.lead) return json(res, 403);
