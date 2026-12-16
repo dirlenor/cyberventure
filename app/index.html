@@ -106,7 +106,7 @@
       <a href="privacy.html" style="color:inherit;opacity:.6;font-size:12px">นโยบายความเป็นส่วนตัว</a>
     </div>
   </div>
-  <p>เดินด้วย WASD หรือปุ่มลูกศร · เข้าใกล้กันเพื่อคุย · ในห้องประชุมได้ยินเฉพาะคนในห้อง</p>
+  <p>เดินด้วย WASD หรือปุ่มลูกศร · คุยเสียงได้เฉพาะในห้องประชุม</p>
 </div>
 
 <dialog id="teamDlg">
@@ -502,13 +502,10 @@ $('mic').onclick = () => {
   $('mic').style.background = t.enabled ? '' : '#6b5f73';
 };
 
-// who you can hear: same private room, or close enough in open areas (volume fades with distance)
-const HEAR = 100;
+// voice only inside the meeting room: both of you in it = full volume, anywhere else = silent
 function volume(a, b) {
-  const ra = roomAt(a), rb = roomAt(b);
-  if (ra?.private || rb?.private) return ra === rb ? 1 : 0;
-  const d = Math.hypot(a.x - b.x, a.y - b.y);
-  return d < HEAR ? Math.min(1, 1.4 - d / HEAR) : 0;
+  const ra = roomAt(a);
+  return ra?.private && ra === roomAt(b) ? 1 : 0;
 }
 
 // ---------- meetings ----------
@@ -665,11 +662,6 @@ function frame(now) {
   FURNITURE.filter(f => f.layer === 'floor').forEach(drawFurniture);
 
   const myRoom = roomAt(me);
-  if (!myRoom?.private) {
-    g.strokeStyle = 'rgba(43,179,163,.5)'; g.setLineDash([3, 3]);
-    g.beginPath(); g.ellipse(me.x, me.y - 2, HEAR, HEAR * .6, 0, 0, Math.PI * 2); g.stroke();
-    g.setLineDash([]);
-  }
 
   const people = [me, ...others.values()];
   const things = [...FURNITURE.filter(f => f.layer !== 'floor'), ...people].sort((a, b) => a.y - b.y);
@@ -704,7 +696,7 @@ function frame(now) {
   const chips = audible.map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('');
   const html = myRoom?.private
     ? `🔒 <b>${myRoom.sign[0]}</b> · ได้ยินเฉพาะคนในห้อง: ${chips || 'ยังไม่มีใครในห้อง'}`
-    : `🎧 คุยกับคนรอบตัว: ${chips || 'ไม่มีใครอยู่ใกล้'}`;
+    : '🔇 นอกห้องประชุม: ไม่ได้ยินใคร · เข้าห้องประชุมเพื่อคุย';
   if (html !== voiceHTML) $('voiceText').innerHTML = voiceHTML = html;
 }
 world.onload = () => requestAnimationFrame(frame);
