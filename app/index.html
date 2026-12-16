@@ -494,12 +494,11 @@ function hangUp(id) {
   if (!p) return;
   p.pc.close(); p.audio.srcObject = null; peers.delete(id);
 }
+let micWanted = true; // the 🎙️ button; the mic only actually sends inside the meeting room (see frame)
 $('mic').onclick = () => {
-  const t = mic?.getAudioTracks()[0];
-  if (!t) return;
-  t.enabled = !t.enabled;
-  $('mic').textContent = t.enabled ? '🎙️ ไมค์เปิด' : '🔇 ปิดไมค์';
-  $('mic').style.background = t.enabled ? '' : '#6b5f73';
+  micWanted = !micWanted;
+  $('mic').textContent = micWanted ? '🎙️ ไมค์เปิด' : '🔇 ปิดไมค์';
+  $('mic').style.background = micWanted ? '' : '#6b5f73';
 };
 
 // voice only inside the meeting room: both of you in it = full volume, anywhere else = silent
@@ -662,6 +661,8 @@ function frame(now) {
   FURNITURE.filter(f => f.layer === 'floor').forEach(drawFurniture);
 
   const myRoom = roomAt(me);
+  const track = mic?.getAudioTracks()[0]; // outside the meeting room nothing leaves this device
+  if (track) track.enabled = micWanted && !!myRoom?.private;
 
   const people = [me, ...others.values()];
   const things = [...FURNITURE.filter(f => f.layer !== 'floor'), ...people].sort((a, b) => a.y - b.y);
