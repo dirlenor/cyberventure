@@ -9,7 +9,7 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash - && sudo apt insta
 # 2. เอาโค้ดลง
 sudo useradd -r -m -d /opt/cyber-venture cyber
 # repo เป็น private: ใช้ deploy key หรือ token ของ GitHub ตอน clone
-sudo -u cyber git clone https://github.com/dirlenor/cyber-venture.git /opt/cyber-venture
+sudo -u cyber git clone https://github.com/dirlenor/cyberventure.git /opt/cyber-venture
 
 # 3. ตั้งค่า (ไฟล์พวกนี้ไม่อยู่ใน git)
 cd /opt/cyber-venture
