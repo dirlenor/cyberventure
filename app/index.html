@@ -108,6 +108,19 @@
   .member small { display: block; opacity: .6; overflow: hidden; text-overflow: ellipsis; }
   .member button { padding: 4px 10px; }
   .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #e4d6cb; }
+  /* top bar: a tray of round icon buttons, name pops up on hover; 🙈 folds the tray away */
+  #top { align-items: center; flex-wrap: nowrap; max-width: none; }
+  #topIcons { display: flex; gap: 6px; padding: 5px; background: rgba(27, 23, 34, .82); border: 1px solid #716275; border-radius: 16px; box-shadow: 0 2px 6px #0005; transform-origin: right center; transition: transform .18s ease, opacity .18s ease; }
+  #top.folded #topIcons { transform: scaleX(0); opacity: 0; pointer-events: none; position: absolute; }
+  .ico { position: relative; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; font-size: 19px; line-height: 1; background: #f6ecdf; border-radius: 12px; box-shadow: 0 3px 0 #c9b6a6; transition: transform .12s ease; }
+  .ico:hover { transform: translateY(-2px) rotate(-4deg); } .ico:active { transform: translateY(1px); box-shadow: 0 1px 0 #c9b6a6; }
+  .ico::after { content: attr(aria-label); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: #241e2a; color: #f4ecf6; font-size: 11px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; }
+  .ico:hover::after, .ico:focus-visible::after { opacity: 1; }
+  #topToggle { margin-left: 6px; }
+  .ico img { width: 30px; height: 30px; pointer-events: none; }
+  .lbl { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 5px; background: #f6ecdf; color: #2e2433; font-weight: 600; box-shadow: 0 2px 0 #c9b6a6; } .lbl img { width: 22px; height: 22px; }
+  .dotBadge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #f2668b; color: #fff; font-size: 10px; line-height: 16px; border: 2px solid #241e2a; }
+  @media (max-width: 700px) { #topIcons { gap: 4px; padding: 4px; } .ico { width: 28px; height: 28px; font-size: 15px; border-radius: 9px; } .ico img { width: 23px; height: 23px; } #topToggle { margin-left: 4px; } }
   .badge { background: #f2668b; border-radius: 999px; padding: 0 7px; margin-left: 4px; }
   #waitStep { display: grid; gap: 10px; justify-items: center; max-width: 320px; }
   #waitStep .ghost { color: inherit; border-color: #4a3f52; }
@@ -145,13 +158,16 @@
     <div id="toasts" class="hud"></div>
     <div id="top" class="hud" hidden>
       <span id="next" class="chip" hidden></span>
-      <button id="teamBtn" hidden>👥 ทีม <b id="pendingBadge" class="badge" hidden></b></button>
-      <button id="tasksBtn">งานของฉัน</button>
-      <button id="historyBtn">📚 บันทึกประชุม</button>
-      <button id="schedule" hidden>📅 นัดประชุม</button>
-      <button id="fs" title="เต็มจอ" hidden>⛶</button>
-      <button id="editName" style="background:#2e2433">แก้ชื่อ</button>
-      <button id="logout" style="background:#2e2433">ออกจากระบบ</button>
+      <span id="topIcons">
+        <button id="teamBtn" class="ico" aria-label="ทีม" hidden><img src="../assets/ui/icons/team.png" alt=""><b id="pendingBadge" class="dotBadge" hidden></b></button>
+        <button id="tasksBtn" class="ico" aria-label="งานของฉัน"><img src="../assets/ui/icons/tasks.png" alt=""><b id="tasksBadge" class="dotBadge" hidden></b></button>
+        <button id="historyBtn" class="ico" aria-label="บันทึกประชุม"><img src="../assets/ui/icons/notes.png" alt=""></button>
+        <button id="schedule" class="ico" aria-label="นัดประชุม" hidden><img src="../assets/ui/icons/schedule.png" alt=""></button>
+        <button id="fs" class="ico" aria-label="เต็มจอ" hidden><img src="../assets/ui/icons/fullscreen.png" alt=""></button>
+        <button id="editName" class="ico" aria-label="แก้ชื่อ"><img src="../assets/ui/icons/rename.png" alt=""></button>
+        <button id="logout" class="ico" aria-label="ออกจากระบบ"><img src="../assets/ui/icons/logout.png" alt=""></button>
+      </span>
+      <button id="topToggle" class="ico" aria-label="ซ่อนเมนู" aria-expanded="true"><img src="../assets/ui/icons/hide.png" alt=""></button>
     </div>
     <div id="joy" class="hud" hidden><i></i></div>
     <div id="voice" class="hud" hidden>
@@ -160,7 +176,7 @@
         <figcaption id="mapRoom"></figcaption>
       </figure>
       <span id="voiceText"></span>
-      <span><button id="mic">🎙️ ไมค์เปิด</button> <button id="shareBtn" hidden>🖥 แชร์จอ</button> <button id="endMeeting" hidden>จบประชุม</button></span>
+      <span><button id="mic" class="lbl"><img src="../assets/ui/icons/mic.png" alt=""><span>ไมค์เปิด</span></button> <button id="shareBtn" class="lbl" hidden><img src="../assets/ui/icons/share.png" alt=""><span>แชร์จอ</span></button> <button id="endMeeting" hidden>จบประชุม</button></span>
     </div>
     <div id="lobby">
       <img class="logo" src="../assets/ui/logo.png" alt="Cyber Venture">
@@ -680,6 +696,15 @@ $('nameForm').onsubmit = async e => {
   finally { $('saveName').disabled = false; }
 };
 $('logout').onclick = logout;
+function foldTop(folded) {
+  $('top').classList.toggle('folded', folded);
+  $('topToggle').firstChild.src = `../assets/ui/icons/${folded ? 'show' : 'hide'}.png`;
+  $('topToggle').setAttribute('aria-label', folded ? 'เปิดเมนู' : 'ซ่อนเมนู');
+  $('topToggle').setAttribute('aria-expanded', !folded);
+  localStorage.topFolded = folded ? '1' : '';
+}
+$('topToggle').onclick = () => foldTop(!$('top').classList.contains('folded'));
+foldTop(!!localStorage.topFolded); // remembered per browser
 
 let joining = false;
 function renderPicks() {
@@ -788,11 +813,11 @@ $('shareBtn').onclick = async () => {
   if (screen) return stopShare();
   try { screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false }); } catch { return; }
   screen.getVideoTracks()[0].onended = stopShare; // the browser's own "Stop sharing" bar
-  $('shareBtn').textContent = '⏹ หยุดแชร์'; $('shareBtn').style.background = '#e0533d';
+  $('shareBtn').lastChild.textContent = 'หยุดแชร์'; $('shareBtn').style.background = '#f6c9c3';
 };
 function stopShare() {
   screen?.getTracks().forEach(t => t.stop()); screen = null;
-  $('shareBtn').textContent = '🖥 แชร์จอ'; $('shareBtn').style.background = '';
+  $('shareBtn').lastChild.textContent = 'แชร์จอ'; $('shareBtn').style.background = '';
 }
 function syncScreen(myRoom) { // called every frame
   const inMeeting = !!myRoom?.private;
@@ -841,8 +866,9 @@ $('screenFull').onclick = () => { const v = $('screenVideo'); v.requestFullscree
 let micWanted = true; // the 🎙️ button; the mic only actually sends inside the meeting room (see frame)
 $('mic').onclick = () => {
   micWanted = !micWanted;
-  $('mic').textContent = micWanted ? '🎙️ ไมค์เปิด' : '🔇 ปิดไมค์';
-  $('mic').style.background = micWanted ? '' : '#6b5f73';
+  $('mic').firstChild.src = `../assets/ui/icons/${micWanted ? 'mic' : 'mic-off'}.png`;
+  $('mic').lastChild.textContent = micWanted ? 'ไมค์เปิด' : 'ปิดไมค์';
+  $('mic').style.background = micWanted ? '' : '#d8c8bc';
 };
 
 // voice only inside the meeting room: both of you in it = full volume, anywhere else = silent
@@ -913,7 +939,9 @@ function updateTasks(list, changed) {
   const lead = account.lead;
   const title = lead ? 'จัดการงานทีม' : 'งานของฉัน';
   $('tasksTitle').textContent = title;
-  $('tasksBtn').textContent = title + (dailyTasks.length ? ' · ' + dailyTasks.length : '');
+  const open = dailyTasks.filter(t => lead ? t.doneAt && !t.approvedAt : !t.doneAt).length; // lead: waiting for review; member: not done
+  $('tasksBtn').setAttribute('aria-label', title);
+  $('tasksBadge').hidden = !open; $('tasksBadge').textContent = open;
   $('taskComposer').hidden = !lead;
   const pending = dailyTasks.filter(t => !t.startedAt);
   const bubble = pending.find(t => t.id === changed) || pending.find(t => t.id === bubbleTaskId) || pending[0];
