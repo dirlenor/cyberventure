@@ -124,6 +124,11 @@ const clients = new Map(); // tab id -> { res, user, player }
 // ponytail: one meeting at a time, kept in a JSON file so a restart doesn't lose it
 let meeting = fs.existsSync(MEETING_FILE) ? JSON.parse(fs.readFileSync(MEETING_FILE)) : null;
 const saveMeeting = () => meeting ? fs.writeFileSync(MEETING_FILE, JSON.stringify(meeting)) : fs.rmSync(MEETING_FILE, { force: true });
+// meeting notes: each person's own notes while the meeting is live; filed into history when it ends
+const NOTES_FILE = here('notes.json'), HISTORY_FILE = here('meetings.json');
+let notes = fs.existsSync(NOTES_FILE) ? JSON.parse(fs.readFileSync(NOTES_FILE, 'utf8')) : {};
+let history = fs.existsSync(HISTORY_FILE) ? JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8')) : [];
+function writeAtomic(file, data) { fs.writeFileSync(file + '.tmp', JSON.stringify(data), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); }
 const taskFile = here('tasks.json');
 let tasks = fs.existsSync(taskFile) ? JSON.parse(fs.readFileSync(taskFile, 'utf8')) : [];
 const tasksFor = u => u.lead ? tasks : tasks.filter(task => task.assignee === u.email);
@@ -278,8 +283,20 @@ const handlers = {
   end(id, c) {
     if (!c.user.lead || !meeting) return [403];
     const topic = meeting.topic;
+    if (meeting.live) {
+      history = [{ id: crypto.randomUUID(), topic, when: meeting.when, ended: Date.now(),
+        notes: Object.values(notes).filter(n => n.text.trim()) }, ...history];
+      try { writeAtomic(HISTORY_FILE, history); } catch (err) { console.error('Saving meeting history failed:', err.message); return [503, 'บันทึกประวัติประชุมไม่สำเร็จ']; }
+      notes = {}; fs.rmSync(NOTES_FILE, { force: true });
+    }
     meeting = null; saveMeeting();
     broadcast({ type: 'meeting', meeting: null, event: 'end', topic });
+  },
+  note(id, c, { text }) {
+    if (!meeting?.live) return [409, 'ยังไม่ได้เริ่มประชุม'];
+    if (typeof text !== 'string' || text.length > 20000) return [400, 'บันทึกยาวเกินไป'];
+    notes[c.user.email] = { name: c.user.name, text, at: Date.now() };
+    try { writeAtomic(NOTES_FILE, notes); } catch (err) { console.error('Saving notes failed:', err.message); return [503, 'บันทึกไม่สำเร็จ']; }
   },
   signal(id, c, { to, data }) { // WebRTC offer/answer/ICE, passed straight to the other person
     const t = clients.get(to);
@@ -345,6 +362,10 @@ http.createServer(async (req, res) => {
     return json(res, status, error ? { error } : team());
   }
 
+  if (url.pathname === '/meetings') { // the team's meeting history, newest first
+    const u = userFrom(req, url);
+    return u && (u.lead || u.status === 'approved') ? json(res, 200, history) : json(res, 401);
+  }
   if (url.pathname === '/events') {
     const user = userFrom(req, url);
     if (user?.status !== 'approved') return res.writeHead(401).end();
@@ -354,7 +375,7 @@ http.createServer(async (req, res) => {
     // nginx/Cloudflare for a while, and it would still hold the character
     for (const [oid, c] of clients) if (c.user.email === user.email) { push(c, { type: 'replaced' }); c.res.end(); drop(oid); }
     clients.set(id, { res, user, player: null });
-    push(clients.get(id), { type: 'hello', players: players(), meeting, tasks: tasksFor(user) });
+    push(clients.get(id), { type: 'hello', players: players(), meeting, tasks: tasksFor(user), note: notes[user.email]?.text || '' });
     const ping = setInterval(() => res.write(': ping\n\n'), 20000); // keeps proxies/tunnels from closing it
     req.on('close', () => { clearInterval(ping); if (clients.get(id)?.res === res) drop(id); });
     return;

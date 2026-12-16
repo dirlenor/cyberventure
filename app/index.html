@@ -75,6 +75,24 @@
   .tr .acts { display: flex; gap: 3px; } .tr .acts button:last-child:hover { background: #e0533d; }
   .tr.review .dot { background: #4aa3ff; } .tr.review .t { color: #8fc6ff; }
   .tr .name { cursor: pointer; } .tr .name:hover { text-decoration: underline; }
+  /* meeting notes: same dark panel, right side, only in the meeting room while the meeting is live */
+  #notesPanel { right: max(10px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(280px, 44vw); flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; background: #241e2a; border: 1px solid #716275; border-radius: 8px; box-shadow: 0 2px 6px #0005; color: #f4ecf6; font-size: 11px; }
+  #notesPanel header { display: flex; gap: 6px; align-items: baseline; } #notesPanel header b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #notesPanel small { color: #8d7f91; white-space: nowrap; }
+  #notesText { height: min(220px, 30vh); resize: vertical; background: #1a151e; color: #f4ecf6; border: 1px solid #3a3040; border-radius: 6px; padding: 8px; font: 12px/1.5 system-ui; }
+  #notesText:focus { outline: 1px solid #2bb3a3; }
+  /* shared screen: in the middle, only for people in the meeting room */
+  #screenView { left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(640px, 56vw); flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; background: #241e2a; border: 1px solid #716275; border-radius: 8px; box-shadow: 0 4px 16px #0008; color: #f4ecf6; font-size: 12px; }
+  #screenView header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; }
+  #screenView button { font-size: 11px; padding: 3px 8px; background: #3a3040; }
+  #screenVideo { width: 100%; max-height: 55vh; background: #000; border-radius: 4px; }
+  @media (max-width: 700px) { #screenView { width: 92vw; } }
+  #historyDlg { width: min(560px, calc(100vw - 64px)); max-height: 80dvh; overflow: auto; }
+  #historyDlg header { display: flex; align-items: center; justify-content: space-between; } #historyDlg h2 { font-size: 20px; margin: 0; }
+  #historyDlg details { border-top: 1px solid #e2d4c4; padding: 10px 0; } #historyDlg summary { cursor: pointer; font-weight: 650; }
+  #historyDlg summary small { font-weight: 400; color: #6d5f6f; margin-left: 6px; }
+  #historyDlg h3 { font-size: 13px; margin: 12px 0 4px; color: #6d5f6f; }
+  #historyDlg pre { margin: 0; white-space: pre-wrap; font: 14px/1.55 system-ui; }
   #taskWidgets h4 small { float: right; font-weight: 400; color: #8d7f91; }
   .tr .bar { grid-column: 2 / -1; height: 2px; background: #3a3040; } .tr .bar i { display: block; height: 100%; background: #e0533d; }
   .tag.done { background: #c9ecd9; } .tag.late { background: #f6c9c3; }
@@ -110,12 +128,21 @@
     <canvas id="c" width="640" height="384"></canvas>
     <button id="taskEmote" hidden></button>
     <div id="taskWidgets" class="hud" hidden></div>
+    <div id="screenView" class="hud" hidden>
+      <header><b id="screenWho"></b><button id="screenFull">⛶ เต็มจอ</button></header>
+      <video id="screenVideo" autoplay playsinline muted></video>
+    </div>
+    <div id="notesPanel" class="hud" hidden>
+      <header>📝 <b id="notesTopic"></b><small id="notesState"></small></header>
+      <textarea id="notesText" maxlength="20000" placeholder="จดบันทึกของคุณที่นี่ เมื่อหัวหน้าจบประชุม บันทึกของทุกคนจะถูกเก็บเข้าประวัติ"></textarea>
+    </div>
     <img id="brand" class="hud" src="../assets/ui/logo.png" alt="Cyber Venture" hidden>
     <div id="toasts" class="hud"></div>
     <div id="top" class="hud" hidden>
       <span id="next" class="chip" hidden></span>
       <button id="teamBtn" hidden>👥 ทีม <b id="pendingBadge" class="badge" hidden></b></button>
       <button id="tasksBtn">งานของฉัน</button>
+      <button id="historyBtn">📚 บันทึกประชุม</button>
       <button id="schedule" hidden>📅 นัดประชุม</button>
       <button id="fs" title="เต็มจอ" hidden>⛶</button>
       <button id="editName" style="background:#2e2433">แก้ชื่อ</button>
@@ -128,7 +155,7 @@
         <figcaption id="mapRoom"></figcaption>
       </figure>
       <span id="voiceText"></span>
-      <span><button id="mic">🎙️ ไมค์เปิด</button> <button id="endMeeting" hidden>จบประชุม</button></span>
+      <span><button id="mic">🎙️ ไมค์เปิด</button> <button id="shareBtn" hidden>🖥 แชร์จอ</button> <button id="endMeeting" hidden>จบประชุม</button></span>
     </div>
     <div id="lobby">
       <img class="logo" src="../assets/ui/logo.png" alt="Cyber Venture">
@@ -164,6 +191,10 @@
   <p>เดินด้วย WASD หรือปุ่มลูกศร · คุยเสียงได้เฉพาะในห้องประชุม</p>
 </div>
 
+<dialog id="historyDlg" aria-labelledby="historyTitle">
+  <header><h2 id="historyTitle">บันทึกประชุม</h2><button class="ghost" onclick="this.closest('dialog').close()">ปิด</button></header>
+  <div id="historyList"></div>
+</dialog>
 <dialog id="tasksDlg" aria-labelledby="tasksTitle">
   <header><h2 id="tasksTitle">งานของฉัน</h2><button class="ghost" onclick="this.closest('dialog').close()">ปิด</button></header>
   <details id="taskComposer" hidden><summary>มอบหมายงานใหม่</summary>
@@ -430,6 +461,7 @@ function onEvent(e) {
     others.clear();
     for (const p of m.players) others.set(p.id, person(p));
     meeting = m.meeting;
+    if (document.activeElement !== $('notesText')) $('notesText').value = m.note || '';
     updateTasks(m.tasks || []);
     renderPicks();
   }
@@ -599,6 +631,25 @@ function enableGameAudio() {
 }
 addEventListener('click', enableGameAudio);
 addEventListener('keydown', enableGameAudio);
+// notes save themselves a moment after you stop typing
+let noteTimer;
+$('notesText').oninput = () => {
+  $('notesState').textContent = 'กำลังพิมพ์…';
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(async () => {
+    const r = await send('note', { text: $('notesText').value }).catch(() => null);
+    $('notesState').textContent = r?.ok ? 'บันทึกแล้ว ✓' : '⚠ บันทึกไม่สำเร็จ';
+  }, 800);
+};
+$('historyBtn').onclick = async () => {
+  const list = await (await fetch(apiUrl('/meetings'))).json().catch(() => []);
+  const when = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+  $('historyList').innerHTML = list.map((m, i) => `<details ${i ? '' : 'open'}>
+    <summary>${esc(m.topic)}<small>${when.format(m.when)} · ${m.notes.length} บันทึก</small></summary>
+    ${m.notes.map(n => `<h3>${esc(n.name)}</h3><pre>${esc(n.text)}</pre>`).join('') || '<p>ไม่มีใครจดบันทึกในประชุมนี้</p>'}
+  </details>`).join('') || '<p>ยังไม่มีประวัติประชุม</p>';
+  $('historyDlg').showModal();
+};
 $('editName').onclick = () => {
   $('displayName').value = account.name;
   $('nameError').textContent = '';
@@ -685,26 +736,31 @@ function peer(id) {
   if (peers.has(id)) return peers.get(id);
   const pc = new RTCPeerConnection({ iceServers: ICE });
   const audio = new Audio(); audio.autoplay = true;
-  pc.ontrack = e => { audio.srcObject = e.streams[0] || new MediaStream([e.track]); audio.play().catch(() => {}); };
+  pc.ontrack = e => {
+    if (e.track.kind === 'video') { p.screenStream = new MediaStream([e.track]); return; } // screen share
+    audio.srcObject = e.streams[0] || new MediaStream([e.track]); audio.play().catch(() => {});
+  };
   pc.onicecandidate = e => e.candidate && send('signal', { to: id, data: { ice: e.candidate } });
-  const p = { pc, audio, pending: [] };
+  const p = { pc, audio, pending: [], sentScreen: null, sharing: false, screenStream: null };
   peers.set(id, p);
   return p;
 }
 async function call(id) {
   const { pc } = peer(id);
   pc.addTransceiver(mic?.getAudioTracks()[0] || 'audio', { direction: 'sendrecv', streams: mic ? [mic] : [] });
+  pc.addTransceiver('video', { direction: 'sendrecv' }); // empty until someone shares their screen: swapping the track needs no renegotiation
   await pc.setLocalDescription();
   send('signal', { to: id, data: { sdp: pc.localDescription } });
 }
 async function onSignal(from, data) {
   const p = peer(from), { pc } = p;
+  if ('screen' in data) { p.sharing = !!data.screen; return; }
   if (data.sdp) {
     await pc.setRemoteDescription(data.sdp);
     if (data.sdp.type === 'offer') {
       const t = pc.getTransceivers()[0];
       if (mic) { await t.sender.replaceTrack(mic.getAudioTracks()[0]); }
-      t.direction = 'sendrecv';
+      for (const x of pc.getTransceivers()) x.direction = 'sendrecv';
       await pc.setLocalDescription();
       send('signal', { to: from, data: { sdp: pc.localDescription } });
     }
@@ -720,6 +776,41 @@ function hangUp(id) {
   if (!p) return;
   p.pc.close(); p.audio.srcObject = null; peers.delete(id);
 }
+// ---------- screen share: one video track, sent only to people in the meeting room with you ----------
+let screen = null, viewing = null;
+const canShare = !!navigator.mediaDevices?.getDisplayMedia; // desktop browsers; phones can only watch
+$('shareBtn').onclick = async () => {
+  if (screen) return stopShare();
+  try { screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false }); } catch { return; }
+  screen.getVideoTracks()[0].onended = stopShare; // the browser's own "Stop sharing" bar
+  $('shareBtn').textContent = '⏹ หยุดแชร์'; $('shareBtn').style.background = '#e0533d';
+};
+function stopShare() {
+  screen?.getTracks().forEach(t => t.stop()); screen = null;
+  $('shareBtn').textContent = '🖥 แชร์จอ'; $('shareBtn').style.background = '';
+}
+function syncScreen(myRoom) { // called every frame
+  const inMeeting = !!myRoom?.private;
+  $('shareBtn').hidden = !canShare || !inMeeting;
+  if (screen && !inMeeting) stopShare(); // walking out ends your share
+  for (const [id, p] of peers) {
+    const video = p.pc.getTransceivers().find(t => t.receiver.track.kind === 'video');
+    const o = others.get(id);
+    const want = screen && o && roomAt(o) === myRoom ? screen.getVideoTracks()[0] : null;
+    if (!video || p.sentScreen === want) continue;
+    p.sentScreen = want;
+    video.sender.replaceTrack(want).catch(() => {});
+    send('signal', { to: id, data: { screen: !!want } });
+  }
+  let src = null, who = '';
+  if (inMeeting) {
+    if (screen) { src = screen; who = '🖥 คุณกำลังแชร์จอ'; }
+    else for (const [id, p] of peers) if (p.sharing && p.screenStream) { src = p.screenStream; who = `🖥 ${others.get(id)?.name || ''} กำลังแชร์จอ`; break; }
+  }
+  if (src === viewing) return;
+  viewing = src; $('screenView').hidden = !src; $('screenVideo').srcObject = src; $('screenWho').textContent = who;
+}
+$('screenFull').onclick = () => { const v = $('screenVideo'); v.requestFullscreen ? v.requestFullscreen() : v.webkitEnterFullscreen?.(); };
 let micWanted = true; // the 🎙️ button; the mic only actually sends inside the meeting room (see frame)
 $('mic').onclick = () => {
   micWanted = !micWanted;
@@ -922,7 +1013,11 @@ function onMeeting({ meeting: m, event, topic }, liveEvent = false) {
   const was = meeting;
   meeting = m;
   if (!me) return;
-  if (event === 'end') { if (was && involved(was)) toast(`✅ จบประชุม "${topic}" แล้ว`, '#2bb3a3'); return; }
+  if (event === 'end') {
+    if (was?.live) { clearTimeout(noteTimer); $('notesText').value = ''; $('notesState').textContent = ''; }
+    if (was && involved(was)) toast(`✅ จบประชุม "${topic}" แล้ว${was.live ? ' · บันทึกเก็บไว้ใน 📚 บันทึกประชุม' : ''}`, '#2bb3a3');
+    return;
+  }
   if (!involved(m)) return;
   if (event === 'invite') {
     const incoming = liveEvent && !account.lead && m.attendees.includes(me.char) && window.AudioContext;
@@ -1066,6 +1161,9 @@ function frame(now) {
 
   const myRoom = roomAt(me);
   if (account.lead) $('taskWidgets').hidden = myRoom?.name !== 'lead'; // the team board lives in the Lead Room
+  syncScreen(myRoom);
+  const noting = !!(meeting?.live && myRoom?.private);
+  if ($('notesPanel').hidden === noting) { $('notesPanel').hidden = !noting; if (noting) $('notesTopic').textContent = meeting.topic; }
   const track = mic?.getAudioTracks()[0]; // outside the meeting room nothing leaves this device
   if (track) track.enabled = micWanted && !!myRoom?.private;
 

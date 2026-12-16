@@ -8,3 +8,5 @@ server/supabase.json
 server/.local-test/
 .claude/
 .DS_Store
+server/notes.json*
+server/meetings.json*
