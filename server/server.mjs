@@ -27,7 +27,7 @@ const MAX_PENDING = 20; // open requests at once, so strangers can't flood the l
 const SUPABASE = fs.existsSync(here('supabase.json')) ? JSON.parse(fs.readFileSync(here('supabase.json'))) : null;
 const CHARS = ['lead', 'designer', 'fashion', 'bear'];
 const PUBLIC = ['/app/', '/assets/']; // only these folders are served
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.css': 'text/css', '.json': 'application/json' };
 
 // ---------- accounts ----------
 // users.json, by Google email: { "a@b.com": { lead: true, name, status } }

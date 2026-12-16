@@ -1,0 +1,11 @@
+{
+  "name": "Cyber Venture",
+  "short_name": "Cyber Venture",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1b1722",
+  "theme_color": "#1b1722",
+  "icons": [{ "src": "/assets/ui/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
