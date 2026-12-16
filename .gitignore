@@ -3,6 +3,8 @@ server/secret.key
 server/users.json
 server/settings.json
 server/meeting.json
+server/tasks.json*
 server/supabase.json
+server/.local-test/
 .claude/
 .DS_Store

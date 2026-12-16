@@ -2,6 +2,7 @@
 //
 // usage:
 //   node server/server.mjs                         start (then open http://localhost:8770)
+//   node server/server.mjs --local-test            isolated test team on http://127.0.0.1:8771/app/
 //   node server/server.mjs adduser EMAIL [--lead]  let this Google account in (--lead: the one team lead)
 //   node server/server.mjs deluser EMAIL           remove them (signs them out everywhere)
 //
@@ -19,12 +20,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const PORT = +process.env.PORT || 8770;
+const localTest = process.argv[2] === '--local-test';
+if (localTest && process.env.NODE_ENV === 'production') throw new Error('Local test mode requires a development environment');
+const PORT = +process.env.PORT || (localTest ? 8771 : 8770);
 const ROOT = path.resolve(import.meta.dirname, '..');
-const here = f => path.join(import.meta.dirname, f);
+const dataDir = localTest ? path.join(import.meta.dirname, '.local-test') : import.meta.dirname;
+if (localTest) fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+const here = f => path.join(dataDir, f);
 const MEETING_FILE = here('meeting.json'), USERS_FILE = here('users.json'), SECRET_FILE = here('secret.key'), SETTINGS_FILE = here('settings.json');
 const MAX_PENDING = 20; // open requests at once, so strangers can't flood the lead's list
-const SUPABASE = fs.existsSync(here('supabase.json')) ? JSON.parse(fs.readFileSync(here('supabase.json'))) : null;
+const SUPABASE = !localTest && fs.existsSync(here('supabase.json')) ? JSON.parse(fs.readFileSync(here('supabase.json'))) : null;
+const testUsers = { lead: 'lead@example.test', member: 'member@example.test' };
 const CHARS = ['lead', 'designer', 'fashion', 'bear'];
 const PUBLIC = ['/app/', '/assets/']; // only these folders are served
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.css': 'text/css', '.json': 'application/json' };
@@ -34,6 +40,14 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 // status: missing or "approved" = in the team, "pending" = asked to join, "rejected" = turned down
 const users = () => fs.existsSync(USERS_FILE) ? JSON.parse(fs.readFileSync(USERS_FILE)) : {};
 const saveUsers = u => fs.writeFileSync(USERS_FILE, JSON.stringify(u, null, 2), { mode: 0o600 });
+if (localTest) {
+  // Restore removed test accounts on restart so team management can be tested again.
+  saveUsers({
+    [testUsers.lead]: { name: 'หัวหน้าทดสอบ', lead: true, status: 'approved' },
+    [testUsers.member]: { name: 'สมาชิกทดสอบ', lead: false, status: 'approved' },
+    ...users(),
+  });
+}
 const statusOf = u => u.status || 'approved';
 const count = (u, st) => Object.values(u).filter(x => statusOf(x) === st).length;
 const settings = () => ({ maxMembers: 4, ...(fs.existsSync(SETTINGS_FILE) ? JSON.parse(fs.readFileSync(SETTINGS_FILE)) : {}) });
@@ -64,14 +78,20 @@ function makeToken(email, name) {
   const body = Buffer.from(JSON.stringify({ email, name, exp: Date.now() + DAYS * 864e5 })).toString('base64url');
   return `${body}.${sign(body)}`;
 }
-function userFrom(req) {
+function userFrom(req, url) {
+  if (localTest) {
+    const role = url.searchParams.get('testPlayer');
+    if (!Object.hasOwn(testUsers, role)) return null;
+    const email = testUsers[role], u = users()[email];
+    return u ? { ...u, email, name: u.displayName || u.name } : null;
+  }
   const m = /(?:^|;\s*)sid=([^;]+)/.exec(req.headers.cookie || '');
   if (!m) return null;
   const [body, mac = ''] = m[1].split('.');
   if (!sameHex(mac, sign(body))) return null;
   const { email, name, exp } = JSON.parse(Buffer.from(body, 'base64url'));
   const u = users()[email]; // someone removed from the team stops working right away
-  return u && exp > Date.now() ? { email, name, lead: !!u.lead, status: statusOf(u), char: u.char } : null;
+  return u && exp > Date.now() ? { email, name: u.displayName || u.name || name, lead: !!u.lead, status: statusOf(u), char: u.char } : null;
 }
 // Secure when it came in over HTTPS (Caddy on the VPS says so in x-forwarded-proto)
 const cookie = (req, v, age) => `sid=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
@@ -96,7 +116,7 @@ async function login({ access_token }) {
     saveUsers(all);
     toLead({ type: 'request', name, email });
   } else if (u.name !== name) { u.name = name; saveUsers(all); }
-  return { status: 200, email, name, lead: !!all[email].lead, state: statusOf(all[email]) };
+  return { status: 200, email, name: all[email].displayName || name, char: all[email].char, lead: !!all[email].lead, state: statusOf(all[email]) };
 }
 
 // ---------- world state ----------
@@ -104,7 +124,32 @@ const clients = new Map(); // tab id -> { res, user, player }
 // ponytail: one meeting at a time, kept in a JSON file so a restart doesn't lose it
 let meeting = fs.existsSync(MEETING_FILE) ? JSON.parse(fs.readFileSync(MEETING_FILE)) : null;
 const saveMeeting = () => meeting ? fs.writeFileSync(MEETING_FILE, JSON.stringify(meeting)) : fs.rmSync(MEETING_FILE, { force: true });
+const taskFile = here('tasks.json');
+let tasks = fs.existsSync(taskFile) ? JSON.parse(fs.readFileSync(taskFile, 'utf8')) : [];
+const tasksFor = u => u.lead ? tasks : tasks.filter(task => task.assignee === u.email);
 
+function saveTask(task, next) {
+  try {
+    fs.writeFileSync(taskFile + '.tmp', JSON.stringify(next), { mode: 0o600 });
+    fs.renameSync(taskFile + '.tmp', taskFile);
+  } catch (err) {
+    console.error('Saving tasks failed:', err.message);
+    return [503, 'บันทึกงานไม่สำเร็จ กรุณาลองอีกครั้ง'];
+  }
+  tasks = next;
+  for (const c of clients.values()) {
+    if (c.user.lead || c.user.email === task.assignee) push(c, { type: 'tasks', tasks: tasksFor(c.user), changed: task.id });
+  }
+}
+
+// "busy until": the soonest due time among started tasks; everyone sees it, but not the task itself
+const busyUntil = email => Math.min(Infinity, ...tasks.filter(t => t.assignee === email && t.startedAt && !t.doneAt && t.dueAt > Date.now()).map(t => t.dueAt)) || null;
+function refreshBusy(email) {
+  for (const [pid, x] of clients) if (x.player && x.user.email === email) {
+    x.player.busyUntil = busyUntil(email);
+    broadcast({ type: 'busy', id: pid, until: x.player.busyUntil });
+  }
+}
 const players = () => [...clients.values()].filter(c => c.player).map(c => c.player);
 function push(c, msg) { c.res.write(`data: ${JSON.stringify(msg)}\n\n`); }
 function broadcast(msg, except) { for (const [id, c] of clients) if (id !== except) push(c, msg); }
@@ -119,7 +164,7 @@ function toLead(msg) { for (const c of clients.values()) if (c.user.lead) push(c
 function team() {
   const online = new Set([...clients.values()].map(c => c.user.email));
   return { maxMembers: settings().maxMembers, people: Object.entries(users()).map(([email, u]) =>
-    ({ email, name: u.name || email.split('@')[0], lead: !!u.lead, status: statusOf(u), online: online.has(email) })) };
+    ({ email, name: u.displayName || u.name || email.split('@')[0], lead: !!u.lead, status: statusOf(u), online: online.has(email) })) };
 }
 function teamAction({ action, email, max }) {
   const all = users(), u = all[email];
@@ -142,15 +187,80 @@ function teamAction({ action, email, max }) {
 }
 
 const handlers = {
+  assignTask(id, c, { taskId, title, brief, assignee, startAt, dueAt }) {
+    if (!c.user.lead) return [403, 'เฉพาะหัวหน้าทีมที่มอบหมายงานได้'];
+    if (typeof taskId !== 'string' || !/^[0-9a-f]{32}$/.test(taskId)) return [400, 'รหัสงานไม่ถูกต้อง'];
+    if (typeof title !== 'string' || !title.trim() || title.length > 120 ||
+        typeof brief !== 'string' || brief.length > 2000) return [400, 'กรุณาตรวจชื่อและรายละเอียดงาน'];
+    if (![startAt, dueAt].every(t => Number.isSafeInteger(t) && Number.isFinite(new Date(t).getTime())) ||
+        dueAt <= startAt) return [400, 'กำหนดส่งต้องอยู่หลังเวลาเริ่ม'];
+    const roster = users();
+    const u = typeof assignee === 'string' && Object.hasOwn(roster, assignee) && roster[assignee];
+    if (!u || u.lead || statusOf(u) !== 'approved') return [400, 'เลือกสมาชิกที่ได้รับอนุมัติแล้ว'];
+    const previous = tasks.find(t => t.id === taskId);
+    if (previous) {
+      if (previous.title !== title.trim() || previous.brief !== brief.trim() || previous.assignee !== assignee ||
+          previous.startAt !== startAt || previous.dueAt !== dueAt) return [409, 'รหัสงานนี้ถูกใช้แล้ว'];
+      return;
+    }
+    const task = { id: taskId, title: title.trim(), brief: brief.trim(), assignee,
+      assigneeName: u.displayName || u.name || assignee, startAt, dueAt, startedAt: null };
+    return saveTask(task, [...tasks, task]);
+  },
+  startTask(id, c, { taskId }) {
+    const task = tasks.find(t => t.id === taskId && t.assignee === c.user.email);
+    if (!task) return [403, 'เฉพาะผู้รับผิดชอบที่เริ่มงานนี้ได้'];
+    if (task.startedAt) return;
+    const started = { ...task, startedAt: Date.now() };
+    const failed = saveTask(started, tasks.map(t => t === task ? started : t));
+    if (failed) return failed;
+    refreshBusy(c.user.email);
+  },
+  finishTask(id, c, { taskId }) {
+    const task = tasks.find(t => t.id === taskId && t.assignee === c.user.email);
+    if (!task) return [403, 'เฉพาะผู้รับผิดชอบที่ส่งงานนี้ได้'];
+    if (!task.startedAt) return [409, 'กดเริ่มงานก่อน'];
+    if (task.doneAt) return;
+    const done = { ...task, doneAt: Date.now() };
+    const failed = saveTask(done, tasks.map(t => t === task ? done : t));
+    if (failed) return failed;
+    refreshBusy(c.user.email);
+    toLead({ type: 'taskDone', id: done.id, title: done.title, name: done.assigneeName, late: done.doneAt > done.dueAt });
+  },
+  // lead checks a finished task: pass it, or send it back to be redone
+  reviewTask(id, c, { taskId, ok }) {
+    if (!c.user.lead) return [403];
+    const task = tasks.find(t => t.id === taskId);
+    if (!task?.doneAt) return [409, 'งานนี้ยังไม่ส่ง'];
+    const next = ok ? { ...task, approvedAt: Date.now() } : { ...task, doneAt: undefined, approvedAt: undefined, redo: (task.redo || 0) + 1 };
+    const failed = saveTask(next, tasks.map(t => t === task ? next : t));
+    if (failed) return failed;
+    refreshBusy(task.assignee);
+    for (const x of clients.values()) if (x.user.email === task.assignee) push(x, { type: 'reviewed', title: task.title, ok: !!ok });
+  },
   join(id, c, { char }) {
     if (!CHARS.includes(char)) return [400];
+    const all = users(), u = all[c.user.email];
+    if (!u || statusOf(u) !== 'approved') return [403];
+    if (u.char && u.char !== char) return [409, 'บัญชีนี้เลือกตัวละครแล้ว'];
     if (char === 'lead' && !c.user.lead) return [403, 'ตัว Lead เลือกได้เฉพาะหัวหน้าทีม'];
     if ([...clients.values()].some(x => x.player && x.user.email === c.user.email)) return [409, 'บัญชีนี้เข้าอยู่แล้วในอีกแท็บหรืออีกเครื่อง'];
-    if (players().some(p => p.char === char)) return [409, 'มีคนใช้ตัวนี้อยู่แล้ว เลือกตัวอื่นนะ'];
-    c.player = { id, user: c.user.name, char, x: 0, y: 0, dir: 'down', moving: false };
-    const all = users(); // remember it: next visit goes straight in as this character
-    if (all[c.user.email] && all[c.user.email].char !== char) { all[c.user.email].char = char; saveUsers(all); }
+    if (players().some(p => p.char === char)) return [409, 'ตัวละครนี้กำลังออนไลน์อยู่'];
+    if (!u.char) { u.char = char; saveUsers(all); }
+    c.player = { id, user: c.user.name, char, x: 0, y: 0, dir: 'down', moving: false, busyUntil: busyUntil(c.user.email) };
+    push(c, { type: 'busy', id, until: c.player.busyUntil });
     broadcast({ type: 'join', player: c.player }, id);
+  },
+  rename(id, c, { name }) {
+    name = typeof name === 'string' ? name.trim() : '';
+    if (!name || name.length > 40 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(name)) return [400, 'กรอกชื่อบรรทัดเดียว ความยาว 1–40 ตัวอักษร'];
+    const all = users(), u = all[c.user.email];
+    if (!c.player || !u || statusOf(u) !== 'approved') return [403];
+    u.displayName = name;
+    saveUsers(all);
+    c.user.name = c.player.user = name;
+    broadcast({ type: 'rename', id, name });
+    toLead({ type: 'team' });
   },
   move(id, c, { x, y, dir, moving }) {
     if (!c.player || !Number.isFinite(x) || !Number.isFinite(y)) return [400];
@@ -205,18 +315,30 @@ const json = (res, status, obj, headers = {}) =>
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (localTest) {
+    const host = req.headers.host;
+    const opensLobby = req.method === 'GET' && ['/', '/app/'].includes(url.pathname);
+    if (![`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(host) ||
+        (req.headers.origin && req.headers.origin !== `http://${host}`) ||
+        (req.headers['sec-fetch-site'] === 'cross-site' && !opensLobby) ||
+        req.headers.forwarded || req.headers['x-forwarded-for']) {
+      return res.writeHead(403).end();
+    }
+  }
   const id = url.searchParams.get('id');
 
+  if (localTest && url.pathname === '/config') return json(res, 200, { localTest: true });
+  if (localTest && ['/login', '/logout'].includes(url.pathname)) return res.writeHead(404).end();
   if (url.pathname === '/login' && req.method === 'POST') {
     const r = await login(await readJson(req) || {}).catch(() => ({ status: 502, error: 'ติดต่อ Supabase ไม่ได้' }));
     if (r.status !== 200) return json(res, r.status, { error: r.error || 'เข้าสู่ระบบไม่สำเร็จ' });
-    return json(res, 200, { name: r.name, lead: r.lead, status: r.state }, { 'set-cookie': cookie(req, makeToken(r.email, r.name), DAYS * 86400) });
+    return json(res, 200, { name: r.name, char: r.char, lead: r.lead, status: r.state }, { 'set-cookie': cookie(req, makeToken(r.email, r.name), DAYS * 86400) });
   }
   if (url.pathname === '/logout' && req.method === 'POST') return json(res, 204, null, { 'set-cookie': cookie(req, '', 0) });
   if (url.pathname === '/config') return json(res, 200, SUPABASE ? { url: SUPABASE.url, key: SUPABASE.key } : {});
-  if (url.pathname === '/me') { const u = userFrom(req); return u ? json(res, 200, { name: u.name, lead: u.lead, status: u.status, char: u.char }) : json(res, 401); }
+  if (url.pathname === '/me') { const u = userFrom(req, url); return u ? json(res, 200, { name: u.name, lead: u.lead, status: u.status, char: u.char }) : json(res, 401); }
   if (url.pathname === '/team') {
-    const u = userFrom(req);
+    const u = userFrom(req, url);
     if (!u?.lead) return json(res, 403);
     if (req.method !== 'POST') return json(res, 200, team());
     const [status = 200, error] = teamAction(await readJson(req) || {}) || [];
@@ -224,7 +346,7 @@ http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/events') {
-    const user = userFrom(req);
+    const user = userFrom(req, url);
     if (user?.status !== 'approved') return res.writeHead(401).end();
     if (!id || clients.has(id)) return res.writeHead(400).end();
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
@@ -232,16 +354,17 @@ http.createServer(async (req, res) => {
     // nginx/Cloudflare for a while, and it would still hold the character
     for (const [oid, c] of clients) if (c.user.email === user.email) { push(c, { type: 'replaced' }); c.res.end(); drop(oid); }
     clients.set(id, { res, user, player: null });
-    push(clients.get(id), { type: 'hello', players: players(), meeting });
+    push(clients.get(id), { type: 'hello', players: players(), meeting, tasks: tasksFor(user) });
     const ping = setInterval(() => res.write(': ping\n\n'), 20000); // keeps proxies/tunnels from closing it
     req.on('close', () => { clearInterval(ping); if (clients.get(id)?.res === res) drop(id); });
     return;
   }
 
   if (url.pathname === '/send' && req.method === 'POST') {
-    const c = clients.get(id), user = userFrom(req);
+    const msg = await readJson(req);
+    const c = clients.get(id), user = userFrom(req, url);
     if (!c || user?.status !== 'approved' || user.email !== c.user.email) return res.writeHead(401).end(); // a tab id only works for its own account
-    const msg = await readJson(req), h = handlers[msg?.type];
+    const h = handlers[msg?.type];
     if (!h) return res.writeHead(400).end();
     const [status = 204, error] = h(id, c, msg) || [];
     return error ? json(res, status, { error }) : res.writeHead(status).end();
@@ -256,8 +379,8 @@ http.createServer(async (req, res) => {
     if (err) return res.writeHead(404).end('not found');
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(data);
   });
-}).listen(PORT, process.env.HOST, () => { // HOST=127.0.0.1 on the VPS: only Caddy reaches it
+}).listen(PORT, localTest ? '127.0.0.1' : process.env.HOST, () => { // HOST=127.0.0.1 on the VPS: only Caddy reaches it
   const n = Object.keys(users()).length;
-  console.log(`world server on http://localhost:${PORT}  (${n} team members${n ? '' : ': add yourself with "node server/server.mjs adduser EMAIL --lead"'})`);
-  if (!SUPABASE) console.log('Google sign-in needs server/supabase.json: { "url": "https://xxxx.supabase.co", "key": "sb_publishable_..." }');
+  console.log(`world server on http://${localTest ? '127.0.0.1' : 'localhost'}:${PORT}/app/  (${n} team members${n ? '' : ': add yourself with "node server/server.mjs adduser EMAIL --lead"'})`);
+  if (!localTest && !SUPABASE) console.log('Google sign-in needs server/supabase.json: { "url": "https://xxxx.supabase.co", "key": "sb_publishable_..." }');
 });
