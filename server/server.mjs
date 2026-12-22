@@ -326,7 +326,7 @@ const handlers = {
     if ([...clients.values()].some(x => x.player && x.user.email === c.user.email)) return [409, 'บัญชีนี้เข้าอยู่แล้วในอีกแท็บหรืออีกเครื่อง'];
     if (players().some(p => p.char === char)) return [409, 'ตัวละครนี้กำลังออนไลน์อยู่'];
     if (!u.char) { u.char = char; saveUsers(all); }
-    c.player = { id, user: c.user.name, char, x: 0, y: 0, dir: 'down', moving: false, doing: doing(c.user.email) };
+    c.player = { id, user: c.user.name, char, x: 0, y: 0, dir: 'down', moving: false, doing: doing(c.user.email), mic: 0 };
     push(c, { type: 'doing', id, titles: c.player.doing });
     broadcast({ type: 'join', player: c.player }, id);
   },
@@ -345,6 +345,13 @@ const handlers = {
     if (!c.player || !Number.isFinite(x) || !Number.isFinite(y)) return [400];
     Object.assign(c.player, { x, y, dir: String(dir), moving: !!moving });
     broadcast({ type: 'move', id, x, y, dir: c.player.dir, moving: c.player.moving }, id);
+  },
+  // shown next to the name in the meeting room: 0 off, 1 on, 2 talking
+  mic(id, c, { state }) {
+    if (!c.player || ![0, 1, 2].includes(state)) return [400];
+    if (c.player.mic === state) return;
+    c.player.mic = state;
+    broadcast({ type: 'mic', id, state }, id);
   },
   schedule(id, c, { topic, when, attendees }) {
     if (!c.user.lead) return [403];

@@ -104,6 +104,12 @@ try {
   assert.equal(await lead.send('givePerson', { taskId: task(7).taskId, email: first }), 409, 'full');
   assert.equal(await lead.send('dropTask', { taskId: task(7).taskId }), 204);
   assert.equal(await newest(lead, task(7).taskId), undefined);
+
+  assert.equal(await member.send('mic', { state: 2 }), 204);
+  assert.equal(await member.send('mic', { state: 9 }), 400);
+  await wait(100);
+  assert.deepEqual(mate.seen.filter(m => m.type === 'mic').map(m => m.state), [2], 'others see who is talking');
+  assert.equal(member.seen.filter(m => m.type === 'mic').length, 0);
   console.log('Task limit, shared tasks, steps and due-soon alert OK');
 } finally { srv.kill(); rmSync(dir, { recursive: true, force: true }); }
 process.exit(0);

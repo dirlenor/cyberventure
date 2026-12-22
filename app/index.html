@@ -36,6 +36,7 @@
   button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px; background: #2bb3a3; color: #fff; cursor: pointer; }
   button:disabled { opacity: .4; cursor: not-allowed; }
   .chip { display: inline-flex; align-items: center; gap: 5px; background: #2e2433; padding: 3px 10px; border-radius: 999px; font-size: 13px; margin: 2px; }
+  .chip img { width: 16px; height: 16px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .toast { background: #f6ecdf; color: #2e2433; border-left: 5px solid var(--c, #2bb3a3); border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); animation: pop .25s ease-out; }
   .toast button { display: block; margin-top: 8px; }
@@ -727,6 +728,7 @@ function onEvent(e) {
     if (m.id === myId) myDoing = m.titles;
     const p = m.id === myId ? me : others.get(m.id); if (p) p.doing = m.titles;
   }
+  if (m.type === 'mic') { const p = others.get(m.id); if (p) p.mic = m.state; }
   if (m.type === 'leave') { others.delete(m.id); hangUp(m.id); renderPicks(); }
   if (m.type === 'rename') {
     const player = m.id === myId ? me : others.get(m.id);
@@ -1117,6 +1119,46 @@ $('mic').onclick = () => {
   $('mic').lastChild.textContent = micWanted ? 'ไมค์เปิด' : 'ปิดไมค์';
   $('mic').style.background = micWanted ? '' : '#d8c8bc';
 };
+
+// everyone sees whose mic is on and who is talking. Each browser listens to its own mic and tells the others
+// ponytail: fixed loudness threshold (the browser already removes background noise); make it adapt if a quiet mic never lights up
+let ears = null, talkedAt = -1e9, sentMic = 0, micBusy = false;
+const samples = new Float32Array(2048);
+function hearing() { // loud enough to be speech right now?
+  if (!window.AudioContext) return false;
+  chimeContext ??= new AudioContext(); // stays silent until the first tap in some browsers, see enableGameAudio
+  if (ears?.mic !== mic) {
+    const node = chimeContext.createAnalyser(); node.fftSize = samples.length;
+    chimeContext.createMediaStreamSource(mic).connect(node);
+    ears = { mic, node };
+  }
+  ears.node.getFloatTimeDomainData(samples);
+  return Math.sqrt(samples.reduce((n, v) => n + v * v, 0) / samples.length) > .012;
+}
+setInterval(async () => { // a timer, not the frame loop: that stops while you look at another tab
+  if (!me) return;
+  const live = !!mic && micWanted && !!roomAt(me)?.private;
+  if (live && hearing()) talkedAt = performance.now();
+  me.mic = !live ? 0 : performance.now() - talkedAt < 600 ? 2 : 1; // short pauses between words still count as talking
+  if (me.mic === sentMic || micBusy) return;
+  micBusy = true; // one at a time, so an older state never lands after a newer one
+  const state = me.mic, r = await send('mic', { state }).catch(() => null);
+  if (r?.ok) sentMic = state;
+  micBusy = false;
+}, 100);
+const MIC_ICON = load(`${ASSETS}/ui/icons/mic.png`), calm = matchMedia('(prefers-reduced-motion: reduce)');
+function drawMic(talking, x, y) { // right of the name tag; talking turns it green with moving sound bars
+  const w = talking ? 24 : 13;
+  g.fillStyle = '#3a2530'; g.beginPath(); g.roundRect(x - 1, y - 1, w + 2, 15, 4); g.fill();
+  g.fillStyle = talking ? '#8ff0b5' : '#fff4e8'; g.beginPath(); g.roundRect(x, y, w, 13, 3); g.fill();
+  g.drawImage(MIC_ICON, 20, 6, 56, 84, x + 2.5, y + .5, 8, 12); // just the microphone, without the little lines beside it
+  if (!talking) return;
+  g.fillStyle = '#186e68';
+  for (let i = 0; i < 3; i++) {
+    const h = calm.matches ? [4, 8, 5][i] : 3 + 6 * Math.abs(Math.sin(performance.now() / 130 + i * 1.3));
+    g.fillRect(x + 13 + i * 3.3, y + 6.5 - h / 2, 2, h);
+  }
+}
 
 // voice only inside the meeting room: both of you in it = full volume, anywhere else = silent
 function volume(a, b) {
@@ -1885,12 +1927,13 @@ function frame(now) {
     const w = g.measureText(label).width + 6;
     g.fillStyle = p.color; g.fillRect(x - w / 2, y - FH + 2, w, 8);
     g.fillStyle = '#fff'; g.fillText(label, x, y - FH + 8);
+    if (p.mic) drawMic(p.mic === 2, x + w / 2 + 3, y - FH + 1);
     if (audible.includes(p)) { g.fillStyle = '#3ddc84'; g.fillRect(x - w / 2 - 6, y - FH + 4, 4, 4); }
     if (meeting && !meeting.live && meeting.attendees.includes(p.char)) { g.font = '9px system-ui'; g.fillText('📅', x, y - FH - 2); }
     if (p.doing?.length) drawDoing(p.doing, x, y - FH - 2);
   }
 
-  const chips = audible.map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('');
+  const chips = audible.map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.mic === 2 ? '<img src="../assets/ui/icons/mic.png" alt="กำลังพูด">' : ''}</span>`).join('');
   const html = myRoom?.private
     ? `🔒 <b>${myRoom.sign[0]}</b> · ได้ยินเฉพาะคนในห้อง: ${chips || 'ยังไม่มีใครในห้อง'}`
     : '🔇 นอกห้องประชุม: ไม่ได้ยินใคร · เข้าห้องประชุมเพื่อคุย';
