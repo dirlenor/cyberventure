@@ -14,14 +14,15 @@ ROOMS = [  # (picture, tile x, tile y)
     ("assets/rooms/team.png", 0, 0),      # 20x12 design team studio
     ("assets/rooms/lead.png", 20, 2),     # 12x10 lead's room
     ("assets/rooms/meeting.png", 32, 2),  # 14x10 meeting room
+    ("assets/rooms/assign.png", 0, 14),   # 20x10 assign room, across the corridor (door in its back wall)
 ]
 CORRIDOR_ROW = 12  # rows 12-13 floor, row 14 front wall
 
 rooms = [(Image.open(p).convert("RGB"), x, y) for p, x, y in ROOMS]
 W = max(x * T + im.width for im, x, _ in rooms)
-H = (CORRIDOR_ROW + 3) * T
+H = max(y * T + im.height for im, _, y in rooms)
 world = Image.new("RGB", (W, H), (27, 23, 34))  # page background colour for the void
-for im, x, y in rooms:
+for im, x, y in rooms[:3]:
     world.paste(im, (x * T, y * T))
 
 team = rooms[0][0]
@@ -40,6 +41,9 @@ for x in range(0, W, wall.width):
 side = team.crop((0, 260, 18, 330)).resize((18, 3 * T))
 world.paste(side, (0, CORRIDOR_ROW * T))
 world.paste(side.transpose(Image.FLIP_LEFT_RIGHT), (W - 18, CORRIDOR_ROW * T))
+# rooms south of the corridor replace its front wall
+for im, x, y in rooms[3:]:
+    world.paste(im, (x * T, y * T))
 
 world.save(sys.argv[1])
 print(f"ok -> {sys.argv[1]} ({W}x{H}, {W // T}x{H // T} tiles)")

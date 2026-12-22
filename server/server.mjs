@@ -30,7 +30,7 @@ const here = f => path.join(dataDir, f);
 const MEETING_FILE = here('meeting.json'), USERS_FILE = here('users.json'), SECRET_FILE = here('secret.key'), SETTINGS_FILE = here('settings.json');
 const MAX_PENDING = 20; // open requests at once, so strangers can't flood the lead's list
 const SUPABASE = !localTest && fs.existsSync(here('supabase.json')) ? JSON.parse(fs.readFileSync(here('supabase.json'))) : null;
-const testUsers = { lead: 'lead@example.test', member: 'member@example.test' };
+const testUsers = { lead: 'lead@example.test', member: 'member@example.test', member2: 'member2@example.test' };
 const CHARS = ['lead', 'designer', 'fashion', 'bear'];
 const PUBLIC = ['/app/', '/assets/']; // only these folders are served
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.css': 'text/css', '.json': 'application/json' };
@@ -45,6 +45,7 @@ if (localTest) {
   saveUsers({
     [testUsers.lead]: { name: 'หัวหน้าทดสอบ', lead: true, status: 'approved' },
     [testUsers.member]: { name: 'สมาชิกทดสอบ', lead: false, status: 'approved' },
+    [testUsers.member2]: { name: 'สมาชิกทดสอบ 2', lead: false, status: 'approved' },
     ...users(),
   });
 }
@@ -131,9 +132,17 @@ let history = fs.existsSync(HISTORY_FILE) ? JSON.parse(fs.readFileSync(HISTORY_F
 function writeAtomic(file, data) { fs.writeFileSync(file + '.tmp', JSON.stringify(data), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); }
 const taskFile = here('tasks.json');
 let tasks = fs.existsSync(taskFile) ? JSON.parse(fs.readFileSync(taskFile, 'utf8')) : [];
-const tasksFor = u => u.lead ? tasks : tasks.filter(task => task.assignee === u.email);
+// a task belongs to one or more people, who share it: any of them can start it, tick steps and hand it in
+tasks = tasks.map(({ assignee, assigneeName, ...t }) => t.people ? t : { ...t, people: [{ email: assignee, name: assigneeName }] }); // from when it was one person
+const has = (task, email) => task.people.some(p => p.email === email);
+const namesOf = task => { const all = users(); return task.people.map(p => all[p.email]?.displayName || p.name); };
+function tasksFor(u) { // with current names and characters; emails only for the lead
+  const all = users();
+  return tasks.filter(t => u.lead || has(t, u.email)).map(t => ({ ...t, people: t.people.map(({ email, name }) =>
+    ({ name: all[email]?.displayName || name, char: all[email]?.char, ...(u.lead && { email }) })) }));
+}
 
-function saveTask(task, next) {
+function saveTask(task, next, was) { // was: the task before people were taken off it, so they hear about it too
   try {
     fs.writeFileSync(taskFile + '.tmp', JSON.stringify(next), { mode: 0o600 });
     fs.renameSync(taskFile + '.tmp', taskFile);
@@ -143,16 +152,16 @@ function saveTask(task, next) {
   }
   tasks = next;
   for (const c of clients.values()) {
-    if (c.user.lead || c.user.email === task.assignee) push(c, { type: 'tasks', tasks: tasksFor(c.user), changed: task.id });
+    if (c.user.lead || has(task, c.user.email) || was && has(was, c.user.email)) push(c, { type: 'tasks', tasks: tasksFor(c.user), changed: task.id });
   }
 }
 
-// "busy until": the soonest due time among started tasks; everyone sees it, but not the task itself
-const busyUntil = email => Math.min(Infinity, ...tasks.filter(t => t.assignee === email && t.startedAt && !t.doneAt && t.dueAt > Date.now()).map(t => t.dueAt)) || null;
-function refreshBusy(email) {
+// what someone is working on, soonest deadline first: everyone sees these titles over their head, nothing else of the task
+const doing = email => tasks.filter(t => has(t, email) && t.startedAt && !t.doneAt).sort((a, b) => a.dueAt - b.dueAt).map(t => t.title);
+function refreshDoing(email) {
   for (const [pid, x] of clients) if (x.player && x.user.email === email) {
-    x.player.busyUntil = busyUntil(email);
-    broadcast({ type: 'busy', id: pid, until: x.player.busyUntil });
+    x.player.doing = doing(email);
+    broadcast({ type: 'doing', id: pid, titles: x.player.doing });
   }
 }
 const players = () => [...clients.values()].filter(c => c.player).map(c => c.player);
@@ -169,7 +178,7 @@ function toLead(msg) { for (const c of clients.values()) if (c.user.lead) push(c
 function team() {
   const online = new Set([...clients.values()].map(c => c.user.email));
   return { maxMembers: settings().maxMembers, people: Object.entries(users()).map(([email, u]) =>
-    ({ email, name: u.displayName || u.name || email.split('@')[0], lead: !!u.lead, status: statusOf(u), online: online.has(email) })) };
+    ({ email, name: u.displayName || u.name || email.split('@')[0], char: u.char, lead: !!u.lead, status: statusOf(u), online: online.has(email) })) };
 }
 function teamAction({ action, email, max }) {
   const all = users(), u = all[email];
@@ -191,57 +200,122 @@ function teamAction({ action, email, max }) {
   toLead({ type: 'team' });
 }
 
+const MAX_OPEN = 2; // tasks one person may hold before handing something in (same number in app/index.html)
+
+// a task with no people waits in the lead's pile; it may have no deadline yet (dueAt null, steps without times)
+const roomFor = people => {
+  const full = people.filter(p => tasks.filter(t => has(t, p.email) && !t.doneAt).length >= MAX_OPEN);
+  if (full.length) return [409, `${full.map(p => p.name).join(', ')} มีงานที่ยังไม่ส่งครบ ${MAX_OPEN} งานแล้ว`];
+};
+const member = email => {
+  const roster = users(), u = typeof email === 'string' && Object.hasOwn(roster, email) && roster[email];
+  return u && !u.lead && statusOf(u) === 'approved' ? { email, name: u.displayName || u.name || email.split('@')[0] } : null;
+};
+
 const handlers = {
-  assignTask(id, c, { taskId, title, brief, assignee, startAt, dueAt }) {
+  assignTask(id, c, { taskId, title, brief, assignees, startAt, dueAt, steps = [] }) {
     if (!c.user.lead) return [403, 'เฉพาะหัวหน้าทีมที่มอบหมายงานได้'];
     if (typeof taskId !== 'string' || !/^[0-9a-f]{32}$/.test(taskId)) return [400, 'รหัสงานไม่ถูกต้อง'];
     if (typeof title !== 'string' || !title.trim() || title.length > 120 ||
         typeof brief !== 'string' || brief.length > 2000) return [400, 'กรุณาตรวจชื่อและรายละเอียดงาน'];
-    if (![startAt, dueAt].every(t => Number.isSafeInteger(t) && Number.isFinite(new Date(t).getTime())) ||
+    const pile = Array.isArray(assignees) && !assignees.length, undated = pile && dueAt === null;
+    if (undated) startAt = null;
+    else if (![startAt, dueAt].every(t => Number.isSafeInteger(t) && Number.isFinite(new Date(t).getTime())) ||
         dueAt <= startAt) return [400, 'กำหนดส่งต้องอยู่หลังเวลาเริ่ม'];
-    const roster = users();
-    const u = typeof assignee === 'string' && Object.hasOwn(roster, assignee) && roster[assignee];
-    if (!u || u.lead || statusOf(u) !== 'approved') return [400, 'เลือกสมาชิกที่ได้รับอนุมัติแล้ว'];
+    if (!Array.isArray(steps) || steps.length > 8 || !steps.every(s => typeof s?.text === 'string' && s.text.trim() && s.text.length <= 80 &&
+        (undated || Number.isSafeInteger(s.at) && s.at > startAt && s.at <= dueAt))) return [400, 'เวลาของแต่ละขั้นต้องอยู่ระหว่างเริ่มกับกำหนดส่ง'];
+    steps = steps.map(s => ({ text: s.text.trim(), at: undated ? null : s.at })).sort((a, b) => a.at - b.at);
+    const people = Array.isArray(assignees) ? assignees.map(member) : [null];
+    if (people.includes(null) || new Set(assignees).size !== assignees.length) return [400, 'เลือกได้เฉพาะสมาชิกที่ได้รับอนุมัติแล้ว'];
     const previous = tasks.find(t => t.id === taskId);
-    if (previous) {
-      if (previous.title !== title.trim() || previous.brief !== brief.trim() || previous.assignee !== assignee ||
-          previous.startAt !== startAt || previous.dueAt !== dueAt) return [409, 'รหัสงานนี้ถูกใช้แล้ว'];
+    if (previous?.people.length) { // already given out: only a repeat of the same request is fine
+      if (previous.title !== title.trim() || previous.brief !== brief.trim() || previous.people.map(p => p.email).sort().join() !== [...assignees].sort().join() ||
+          previous.startAt !== startAt || previous.dueAt !== dueAt ||
+          JSON.stringify((previous.steps || []).map(({ text, at }) => ({ text, at }))) !== JSON.stringify(steps)) return [409, 'รหัสงานนี้ถูกใช้แล้ว'];
       return;
     }
-    const task = { id: taskId, title: title.trim(), brief: brief.trim(), assignee,
-      assigneeName: u.displayName || u.name || assignee, startAt, dueAt, startedAt: null };
+    const full = roomFor(people); if (full) return full;
+    const task = { id: taskId, title: title.trim(), brief: brief.trim(), people, startAt, dueAt, steps, startedAt: null };
+    if (previous) return saveTask(task, tasks.map(t => t === previous ? task : t)); // edited in the pile, or given out from there
     return saveTask(task, [...tasks, task]);
   },
+  // the card dropped on a member: gives out a task from the pile, or adds one more person to a task that is not handed in
+  givePerson(id, c, { taskId, email, dueAt }) {
+    if (!c.user.lead) return [403, 'เฉพาะหัวหน้าทีมที่มอบหมายงานได้'];
+    const task = tasks.find(t => t.id === taskId), person = member(email), now = Date.now();
+    if (!task || !person) return [400, 'ไม่พบงานหรือสมาชิกคนนี้'];
+    if (has(task, email)) return;
+    if (task.doneAt) return [409, 'งานนี้ส่งแล้ว เพิ่มคนไม่ได้'];
+    const full = roomFor([person]); if (full) return full;
+    const next = { ...task, people: [...task.people, person] };
+    if (!task.people.length) { // time in the pile is not theirs: the clock starts now, unless a later start was planned
+      const due = dueAt ?? task.dueAt;
+      if (!Number.isSafeInteger(due) || !Number.isFinite(new Date(due).getTime()) || due <= now) return [400, 'เลือกกำหนดส่งก่อน'];
+      const start = task.startAt > now && task.startAt < due ? task.startAt : now, steps = task.steps || [];
+      const fits = steps.every(s => s.at > start && s.at <= due);
+      Object.assign(next, { startAt: start, dueAt: due, steps: fits ? steps : steps.map((s, i) => ({ text: s.text, at: Math.round(start + (due - start) * (i + 1) / (steps.length + 1)) })) });
+    }
+    const failed = saveTask(next, tasks.map(t => t === task ? next : t));
+    if (failed) return failed;
+    refreshDoing(email);
+  },
+  // back to the pile, as long as nobody has started
+  takeBack(id, c, { taskId }) {
+    if (!c.user.lead) return [403, 'เฉพาะหัวหน้าทีมที่เอางานกลับได้'];
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return [404, 'ไม่พบงานนี้'];
+    if (task.startedAt || task.doneAt) return [409, 'งานนี้เริ่มไปแล้ว'];
+    const next = { ...task, people: [], warnedAt: undefined };
+    return saveTask(next, tasks.map(t => t === task ? next : t), task);
+  },
+  dropTask(id, c, { taskId }) {
+    if (!c.user.lead) return [403, 'เฉพาะหัวหน้าทีมที่ลบงานได้'];
+    const task = tasks.find(t => t.id === taskId);
+    if (task?.people.length) return [409, 'ลบได้เฉพาะงานที่ยังอยู่ในกอง'];
+    if (task) return saveTask(task, tasks.filter(t => t !== task));
+  },
   startTask(id, c, { taskId }) {
-    const task = tasks.find(t => t.id === taskId && t.assignee === c.user.email);
+    const task = tasks.find(t => t.id === taskId && has(t, c.user.email));
     if (!task) return [403, 'เฉพาะผู้รับผิดชอบที่เริ่มงานนี้ได้'];
     if (task.startedAt) return;
     const started = { ...task, startedAt: Date.now() };
     const failed = saveTask(started, tasks.map(t => t === task ? started : t));
     if (failed) return failed;
-    refreshBusy(c.user.email);
+    for (const p of task.people) refreshDoing(p.email);
+  },
+  // tick a step of a started task on or off
+  stepTask(id, c, { taskId, step, done }) {
+    const task = tasks.find(t => t.id === taskId && has(t, c.user.email));
+    if (!task) return [403, 'เฉพาะผู้รับผิดชอบที่ติ๊กขั้นตอนได้'];
+    if (!task.startedAt || task.doneAt || !Number.isInteger(step) || !task.steps?.[step]) return [409, 'ติ๊กได้เฉพาะงานที่กำลังทำ'];
+    const next = { ...task, steps: task.steps.map((s, i) => i === step ? { ...s, doneAt: done ? Date.now() : undefined, by: done ? c.user.name : undefined } : s) };
+    return saveTask(next, tasks.map(t => t === task ? next : t));
   },
   finishTask(id, c, { taskId }) {
-    const task = tasks.find(t => t.id === taskId && t.assignee === c.user.email);
+    const task = tasks.find(t => t.id === taskId && has(t, c.user.email));
     if (!task) return [403, 'เฉพาะผู้รับผิดชอบที่ส่งงานนี้ได้'];
     if (!task.startedAt) return [409, 'กดเริ่มงานก่อน'];
     if (task.doneAt) return;
-    const done = { ...task, doneAt: Date.now() };
+    // subs: every hand-in with who sent it and what the review said, for the monthly report
+    const at = Date.now(), done = { ...task, doneAt: at, subs: [...(task.subs || []), { at, by: c.user.name }] };
     const failed = saveTask(done, tasks.map(t => t === task ? done : t));
     if (failed) return failed;
-    refreshBusy(c.user.email);
-    toLead({ type: 'taskDone', id: done.id, title: done.title, name: done.assigneeName, late: done.doneAt > done.dueAt });
+    for (const p of task.people) refreshDoing(p.email);
+    toLead({ type: 'taskDone', id: done.id, title: done.title, name: namesOf(done).join(', '), late: done.subs[0].at > done.dueAt }); // a redo after the deadline is not late
+    for (const x of clients.values()) if (x !== c && has(done, x.user.email)) push(x, { type: 'mateDone', title: done.title, name: c.user.name });
   },
   // lead checks a finished task: pass it, or send it back to be redone
   reviewTask(id, c, { taskId, ok }) {
     if (!c.user.lead) return [403];
     const task = tasks.find(t => t.id === taskId);
     if (!task?.doneAt) return [409, 'งานนี้ยังไม่ส่ง'];
-    const next = ok ? { ...task, approvedAt: Date.now() } : { ...task, doneAt: undefined, approvedAt: undefined, redo: (task.redo || 0) + 1 };
+    if (task.approvedAt) return [409, 'งานนี้ผ่านแล้ว'];
+    const subs = (task.subs || [{ at: task.doneAt }]).map((s, i, all) => i === all.length - 1 ? { ...s, ok: !!ok, reviewedAt: Date.now() } : s);
+    const next = ok ? { ...task, subs, approvedAt: Date.now() } : { ...task, subs, doneAt: undefined, approvedAt: undefined, redo: (task.redo || 0) + 1 };
     const failed = saveTask(next, tasks.map(t => t === task ? next : t));
     if (failed) return failed;
-    refreshBusy(task.assignee);
-    for (const x of clients.values()) if (x.user.email === task.assignee) push(x, { type: 'reviewed', title: task.title, ok: !!ok });
+    for (const p of task.people) refreshDoing(p.email);
+    for (const x of clients.values()) if (has(task, x.user.email)) push(x, { type: 'reviewed', title: task.title, ok: !!ok });
   },
   join(id, c, { char }) {
     if (!CHARS.includes(char)) return [400];
@@ -252,8 +326,8 @@ const handlers = {
     if ([...clients.values()].some(x => x.player && x.user.email === c.user.email)) return [409, 'บัญชีนี้เข้าอยู่แล้วในอีกแท็บหรืออีกเครื่อง'];
     if (players().some(p => p.char === char)) return [409, 'ตัวละครนี้กำลังออนไลน์อยู่'];
     if (!u.char) { u.char = char; saveUsers(all); }
-    c.player = { id, user: c.user.name, char, x: 0, y: 0, dir: 'down', moving: false, busyUntil: busyUntil(c.user.email) };
-    push(c, { type: 'busy', id, until: c.player.busyUntil });
+    c.player = { id, user: c.user.name, char, x: 0, y: 0, dir: 'down', moving: false, doing: doing(c.user.email) };
+    push(c, { type: 'doing', id, titles: c.player.doing });
     broadcast({ type: 'join', player: c.player }, id);
   },
   rename(id, c, { name }) {
@@ -304,6 +378,17 @@ const handlers = {
     push(t, { type: 'signal', from: id, data });
   },
 };
+
+// due soon: tell the lead once per task, 30 minutes ahead (sooner for short tasks). If the lead is away it waits for them.
+const warnAhead = t => Math.min(30 * 60000, (t.dueAt - t.startAt) / 4); // same rule as nearDue in app/index.html
+setInterval(() => {
+  if (![...clients.values()].some(c => c.user.lead && c.player)) return;
+  for (const t of tasks.filter(t => t.people.length && !t.doneAt && !t.warnedAt && Date.now() >= t.dueAt - warnAhead(t))) {
+    const warned = { ...t, warnedAt: Date.now() };
+    if (saveTask(warned, tasks.map(x => x === t ? warned : x))) return; // could not save: try again next round
+    toLead({ type: 'dueSoon', id: t.id });
+  }
+}, 5000);
 
 // meeting clock: reminder one minute before, then "it's time"
 setInterval(() => {

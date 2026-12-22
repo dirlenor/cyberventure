@@ -27,10 +27,11 @@
   @media (pointer: coarse) { button { padding: 9px 14px; } }
   #brand { top: 8px; left: 10px; width: min(150px, 22%); pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
   #lobby .logo { width: min(340px, 70vw); justify-self: center; }
+  dialog #toasts { position: fixed; top: auto; bottom: 28px; z-index: 9; width: min(340px, 90vw); }
   #toasts { top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 50%; transform: translateX(-50%); z-index: 5; flex-direction: column; align-items: stretch; width: min(340px, 50%); }
   #voice { bottom: max(10px, env(safe-area-inset-bottom)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); justify-content: space-between; background: rgba(27, 23, 34, .85); padding: 8px 12px; border-radius: 10px; }
   #minimap { position: absolute; right: 0; bottom: calc(100% + 8px); margin: 0; padding: 5px; width: clamp(104px, 29vw, 176px); pointer-events: none; background: #241e2a; border: 1px solid #716275; border-radius: 8px; box-shadow: 0 2px 6px #0005; }
-  #minimap canvas { height: auto; background: linear-gradient(#231c2938, #231c2938), url('../assets/rooms/world.png') center / 100% 100%; border-radius: 3px; }
+  #minimap canvas { height: auto; background: linear-gradient(#231c2938, #231c2938), url('../assets/rooms/world.png?v=2') center / 100% 100%; border-radius: 3px; }
   #minimap figcaption { margin-top: 3px; font-size: 11px; line-height: 1.2; text-align: center; }
   button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px; background: #2bb3a3; color: #fff; cursor: pointer; }
   button:disabled { opacity: .4; cursor: not-allowed; }
@@ -38,43 +39,223 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .toast { background: #f6ecdf; color: #2e2433; border-left: 5px solid var(--c, #2bb3a3); border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); animation: pop .25s ease-out; }
   .toast button { display: block; margin-top: 8px; }
+  .toast[data-task] button { display: inline-block; margin-right: 8px; }
+  .toast[data-task] p { margin: 0; opacity: 1; }
   @keyframes pop { from { transform: translateY(-8px); opacity: 0; } }
   dialog { border: 0; border-radius: 14px; padding: 20px; background: #f6ecdf; color: #2e2433; width: 320px; }
   dialog::backdrop { background: rgba(0, 0, 0, .5); }
   #teamDlg { width: 420px; }
-  #tasksDlg { width: min(460px, calc(100vw - 64px)); max-height: 80dvh; overflow: auto; }
-  #tasksDlg header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  #tasksDlg h2 { font-size: 20px; margin: 0; }
-  #tasksDlg summary { cursor: pointer; font-weight: 650; padding: 12px 0; }
-  #tasksDlg details { margin-top: 8px; border-bottom: 1px solid #d8c8bc; }
-  #taskForm { padding-bottom: 12px; }
-  #taskForm input, #taskForm textarea, #taskForm select { display: block; box-sizing: border-box; width: 100%; min-width: 0; padding: 8px; margin-top: 4px; border: 1px solid #bcafa3; border-radius: 8px; background: #fff; color: #2e2433; font: inherit; font-weight: 400; }
+  /* the task board: the wooden quest board from the Assign Room, seen up close. Corners are notched like the sprites */
+  #tasksDlg, #composeDlg, #reportDlg, #dueDlg { --ink: #3a2530; border-radius: 0; overflow: visible; max-width: none; max-height: none; }
+  #tasksDlg { box-sizing: border-box; width: min(1040px, calc(100vw - 24px)); height: min(640px, calc(100dvh - 32px)); padding: 12px; background: #e3a07d;
+    box-shadow: inset 0 3px #f2bd9b, inset 0 -4px #bd7159, 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 0 14px 0 -2px #0004; }
+  #tasksDlg[open] { display: flex; flex-direction: column; gap: 10px; }
+  #tasksDlg > header { display: flex; align-items: center; gap: 10px; }
+  #tasksDlg h2 { margin: 0 auto 0 4px; font-size: 19px; }
+  .px { border-radius: 0; font-weight: 650; color: var(--ink); background: #fff4e8; margin: 2px; min-height: 32px; box-shadow: inset 0 -3px #0002, 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
+  .px:hover { filter: brightness(1.05); }
+  .px:active { box-shadow: inset 0 3px #0002, 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
+  .px.go { background: #186e68; color: #fff; }
+  #tasksDlg :focus-visible, #composeDlg :focus-visible, #reportDlg :focus-visible, #dueDlg :focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }
+  #taskError, #composeError { margin: 0; color: #8e272b; opacity: 1; font-weight: 650; }
+  #taskError { background: #ffe1dc; padding: 6px 10px; }
+  #taskError:empty, #composeError:empty { display: none; }
+  #taskCols { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 12px 10px 8px; background: #d08561; box-shadow: inset 0 0 0 3px #92504a, inset 0 6px #a9604f; }
+  .col { min-height: 0; display: flex; flex-direction: column; }
+  .col[hidden] { display: none; }
+  .col h3 { margin: 4px 6px 0; padding: 5px 9px; display: flex; justify-content: space-between; font-size: 14px; background: var(--tag); box-shadow: inset 0 -3px #0001, 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
+  .col h3 b { font-variant-numeric: tabular-nums; }
+  .cards { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #92504a transparent; margin: 6px 0 0; padding: 10px 6px 12px; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+  .cards:empty::before { content: attr(data-empty); padding: 14px 4px; text-align: center; font-size: 13px; color: #44231f; }
+  .col.can .cards { background: #ffe9a855; outline: 2px dashed #fff4e8; outline-offset: -3px; }
+  .col.over .cards { background: #ffe9a8b0; }
+  .taskCard { position: relative; flex: none; padding: 13px 10px 9px; background: #fff4e8; font-size: 13px; overflow-wrap: anywhere; box-shadow: inset 0 -3px #ecd5c4, 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
+  .taskCard::before { content: ''; position: absolute; top: -6px; left: calc(50% - 5px); width: 10px; height: 10px; background: var(--pin); box-shadow: inset 3px 3px #fff8, inset -2px -2px #0003, 0 0 0 2px var(--ink); } /* the pin, in its owner's colour */
+  .taskCard[draggable=true] { cursor: grab; }
+  .taskCard.drag { opacity: .4; }
+  .taskCard.fresh { animation: pinned .3s ease-out; }
+  @keyframes pinned { from { transform: translateY(-12px) rotate(-3deg); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .taskCard.fresh { animation: none; } }
+  .taskCard .name { display: block; width: 100%; padding: 0; background: none; color: inherit; text-align: left; font-size: 14px; font-weight: 650; line-height: 1.35; }
+  .taskCard p { opacity: 1; margin: 4px 0 0; color: #5e4a52; line-height: 1.45; white-space: pre-wrap; }
+  .taskCard:not(.open) p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  /* time left as a bar: filled = time gone by, squares = steps (teal once ticked) */
+  .taskCard .bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-top: 9px; font-size: 12px; font-variant-numeric: tabular-nums; color: #5e4a52; }
+  .taskCard .bar i { position: relative; height: 8px; background: linear-gradient(var(--fill, #6bbfae) 0 0) 0 / var(--p) 100% no-repeat #ecd5c4; box-shadow: 0 0 0 2px var(--ink); }
+  .taskCard .bar.near { --fill: #f2b632; } .taskCard .bar.late { --fill: #e0533d; }
+  .taskCard .bar u { position: absolute; top: -2px; left: var(--at); width: 6px; height: 12px; margin-left: -3px; background: #fff4e8; box-shadow: 0 0 0 2px var(--ink); }
+  .taskCard .bar u.ok { background: #186e68; }
+  .taskCard .next { margin-top: 7px; font-size: 12px; color: #5e4a52; }
+  /* the same timeline, step by step */
+  .tl { list-style: none; margin: 10px 0 0; padding: 0; font-size: 12.5px; }
+  .tl > li { position: relative; display: grid; grid-template-columns: 14px auto 1fr; gap: 0 8px; align-items: baseline; padding-bottom: 11px; }
+  .tl > li:last-child { padding-bottom: 2px; }
+  .tl > li:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 12px; bottom: -4px; width: 2px; background: #b98f80; }
+  .tl .node { position: relative; z-index: 1; align-self: start; box-sizing: border-box; width: 14px; height: 14px; margin-top: 3px; padding: 0; border-radius: 0; background: #fff4e8; border: 2px solid var(--ink); color: #fff; font: 700 9px/10px system-ui; text-align: center; }
+  .tl .ok .node { background: #186e68; } .tl .miss .node { background: #e0533d; } .tl .end .node { background: #f2668b; }
+  .tl button.node::before { content: ''; position: absolute; inset: -9px; } /* easier to hit */
+  .tl time { font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+  .tl small { display: block; color: #5e4a52; }
+  .tl .miss time, .tl .miss small { color: #a3272d; }
+  .taskCard footer { flex-wrap: wrap; white-space: nowrap; display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
+  .faces { display: inline-flex; gap: 3px; }
+  .taskCard .due { margin-left: auto; white-space: nowrap; color: #5e4a52; }
+  .taskCard .due.near { color: #7a4b00; font-weight: 700; }
+  .taskCard .due.late { color: #a3272d; font-weight: 700; }
+  .taskCard .acts { display: flex; gap: 8px; margin-top: 9px; }
+  .taskCard .acts .px { flex: 1; padding: 4px 6px; font-size: 13px; }
+  /* the lead's board: the team stands on a shelf above the columns, cards are dropped on them */
+  #tasksDlg.lead { width: min(1220px, calc(100vw - 24px)); height: min(740px, calc(100dvh - 32px)); }
+  #mates { display: flex; gap: 10px; margin: 0; padding: 8px 10px 10px; list-style: none; overflow-x: auto; scrollbar-width: thin; background: #f3d3b6; box-shadow: inset 0 0 0 3px #92504a, inset 0 -9px #b9694f; }
+  #mates[hidden] { display: none; }
+  .mate { flex: 1 0 172px; max-width: 280px; display: flex; align-items: flex-end; gap: 8px; padding: 4px 8px 6px 4px; font-size: 13px; }
+  .mate .sprite { flex: none; width: 48px; height: 64px; background: no-repeat 0 0 / 288px 256px; image-rendering: pixelated; }
+  .mate > div { min-width: 0; flex: 1; align-self: center; } .mate b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slot { display: block; margin-top: 3px; padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 17px; background: #fff4e8; box-shadow: 0 0 0 1px var(--ink); }
+  .slot.doing { background: #f9d65c; } .slot.free { background: none; box-shadow: none; outline: 1px dashed #92504a; color: #5e3a35; }
+  .mate.can { background: #ffe9a8; outline: 2px dashed var(--ink); outline-offset: -2px; } .mate.over { background: #a9dfc2; outline-style: solid; }
+  #mates .hint { flex: 0 0 auto; align-self: center; margin-left: auto; padding-right: 8px; font-size: 12.5px; line-height: 1.5; color: #5e3a35; } @media (max-width: 720px), (pointer: coarse) { #mates .hint { display: none; } }
+  .mate.over .sprite { transform: translateY(-5px); } .mate.no { opacity: .45; }
+  #pilePost { display: flex; gap: 4px; margin: 10px 6px 0; }
+  #pilePost input { flex: 1; min-width: 0; box-sizing: border-box; padding: 6px 8px; border: 0; border-radius: 0; background: #fffbf6; color: var(--ink); font: 13px system-ui; box-shadow: 0 0 0 2px var(--ink); }
+  #pilePost input::placeholder { color: #75595c; opacity: 1; }
+  #pilePost button { flex: none; margin: 0 0 0 2px; padding: 0 10px; }
+  .addWho { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 9px; font-size: 12px; } .addWho button { border-radius: 0; padding: 2px; background: #ecd5c4; } .addWho button:hover { background: #f9d65c; }
+  #dueDlg { width: min(380px, calc(100vw - 24px)); padding: 18px; box-sizing: border-box; background: #fff4e8; box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 0 14px 0 -2px #0004; }
+  #dueDlg form { display: grid; gap: 14px; } #dueDlg h2 { margin: 0; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; } #dueDlg p { margin: 0; opacity: 1; color: #8e272b; font-weight: 650; } #dueDlg p:empty { display: none; }
+  #dueDlg .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #dueDlg label { margin: 0; font-size: 13px; color: #6b4a50; } #dueDlg input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 7px 8px; border: 2px solid #cdae9e; background: #fffbf6; color: var(--ink); font: inherit; }
+  #dueDlg .foot { display: flex; justify-content: flex-end; gap: 12px; }
+  .nodue .step .at { visibility: hidden; }
+  #dropTask { margin-right: auto; color: #8e272b; } #dropTask[hidden] { display: none; }
+  .face { flex: none; width: 28px; height: 26px; background: var(--c) no-repeat -10px -11px / 288px 256px; image-rendering: pixelated; display: inline-grid; place-items: center; font-weight: 700; color: #fff; }
+
+  #reportBtn { display: flex; align-items: center; gap: 6px; } #reportBtn img { width: 24px; height: 21px; image-rendering: pixelated; }
+  #reviewBtn { display: flex; align-items: center; gap: 5px; padding: 5px 8px; animation: nudge 1.6s steps(2, jump-none) infinite; }
+  #reviewBtn img { width: 32px; height: 28px; image-rendering: pixelated; }
+  #reviewBtn b { min-width: 18px; padding: 0 4px; box-sizing: border-box; background: #a3272d; color: #fff; font-size: 13px; line-height: 18px; text-align: center; }
+  #reportBtn[hidden], #reviewBtn[hidden] { display: none; }
+  @keyframes nudge { 0%, 60%, 100% { margin-top: 0; } 80% { margin-top: -5px; } }
+  @media (prefers-reduced-motion: reduce) { #reviewBtn { animation: none; } }
+
+  /* the lead's monthly report: a ring binder from the desk. Cover, divider tabs, paper page */
+  #reportDlg { --ok: #00897a; --late: #c9403a; --open: #8f7b74; box-sizing: border-box; width: min(1080px, calc(100vw - 24px)); height: min(760px, calc(100dvh - 32px)); padding: 12px; background: #2c6a66;
+    box-shadow: inset 0 3px #4b8f89, inset 0 -4px #1d4c4a, 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 0 14px 0 -2px #0004; }
+  #reportDlg[open] { display: flex; flex-direction: column; }
+  #reportDlg > header { display: flex; align-items: center; gap: 10px; color: #fff; margin-bottom: 14px; }
+  #reportDlg h2 { margin: 0 0 0 4px; font-size: 19px; }
+  #repMonth { display: flex; align-items: center; gap: 8px; margin: 0 auto; }
+  #repMonth b { min-width: 128px; text-align: center; font-size: 16px; }
+  #repMonth .px { padding: 3px 9px; font-size: 11px; }
+  #repTabs { display: flex; align-items: flex-end; gap: 6px; padding: 0 10px; }
+  #repTabs [data-tab] { border-radius: 0; padding: 7px 16px 6px; font-weight: 650; color: var(--ink); background: #d9c3b2; box-shadow: 0 -2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
+  #repTabs [aria-pressed=true][data-tab] { padding-bottom: 10px; background: #fff4e8; }
+  #repWho { display: flex; gap: 5px; margin-left: auto; padding-bottom: 6px; }
+  #repWho button { display: flex; align-items: center; min-height: 30px; padding: 2px; border-radius: 0; color: var(--ink); background: #d9c3b2; font-size: 13px; }
+  #repWho button:first-child { padding: 2px 9px; }
+  #repWho [aria-pressed=true] { background: #f9d65c; box-shadow: 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
+  #repPage { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 20px; background: #fff4e8; box-shadow: 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); position: relative; font-size: 13px; scrollbar-width: thin; scrollbar-color: #b98f80 transparent; }
+  #repPage p { opacity: 1; margin: 0; }
+  #repPage h3 { margin: 20px 0 8px; font-size: 14px; }
+  .repSum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding-bottom: 12px; border-bottom: 2px solid #ecd5c4; }
+  .key { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12px; color: #5e4a52; } .key span { display: inline-flex; align-items: center; gap: 5px; }
+  .sq { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 0; font: 700 12px/1 system-ui; color: #fff; background: var(--ok); }
+  .sq.late { background: var(--late); } .sq.miss { background: #fff4e8; color: var(--late); border: 2px solid var(--late); } .sq.open { background: #fff4e8; border: 2px solid var(--open); }
+  .key .sq { width: 15px; height: 15px; font-size: 10px; }
+  button.sq:hover { outline: 2px solid var(--ink); }
+  .pRow { display: grid; grid-template-columns: 170px 1fr; gap: 6px 20px; padding: 16px 0; border-bottom: 2px solid #ecd5c4; }
+  .pRow .id { grid-row: 1 / 3; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0; background: none; color: inherit; text-align: left; font-weight: 700; font-size: 16px; }
+  .pRow .id .sprite { width: 72px; height: 88px; background: var(--c) no-repeat 0 -6px / 432px 384px; image-rendering: pixelated; }
+  .pRow .id small { font-weight: 400; font-size: 12px; color: #5e4a52; }
+  .pRow .id u { font-size: 12px; font-weight: 600; color: #186e68; text-underline-offset: 3px; } .pRow .id:hover u { color: var(--ink); }
+  .figs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 0; }
+  .figs dt { font-size: 12px; color: #5e4a52; } .figs dd { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.25; } .figs dd small { display: block; font-size: 12px; font-weight: 400; color: #5e4a52; }
+  .weeks { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
+  .weeks > div { border-top: 2px solid #ecd5c4; padding-top: 5px; min-width: 0; } .weeks small { display: block; margin-bottom: 5px; color: #5e4a52; } .weeks span { display: flex; flex-wrap: wrap; gap: 3px; }
+  .rt { overflow-x: auto; }
+  .rt table { width: 100%; border-collapse: collapse; }
+  .rt th { padding: 0 8px 4px 0; text-align: left; border-bottom: 2px solid var(--ink); white-space: nowrap; } .rt th button { padding: 4px 0; background: none; border-radius: 0; color: inherit; font-size: 12px; font-weight: 650; }
+  .rt td { padding: 7px 8px 7px 0; border-bottom: 1px solid #ecd5c4; vertical-align: middle; font-variant-numeric: tabular-nums; }
+  .rt tr[data-task] { cursor: pointer; } .rt tr[data-task]:hover td { background: #fbe8d6; }
+  .rt td:first-child button { display: flex; align-items: center; gap: 8px; padding: 0; background: none; border-radius: 0; color: inherit; text-align: left; font-weight: 650; min-width: 190px; }
+  .rt td.n { white-space: nowrap; } .rt td small { display: block; color: #5e4a52; } .rt td .bad { color: #a3272d; font-weight: 650; }
+  .rt .more td { padding: 4px 12px 14px 28px; background: #fbe8d6; } .more > td > div { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .more h4 { margin: 8px 0 4px; font-size: 12px; color: #5e4a52; } .more ol:not(.tl) { margin: 0; padding-left: 18px; line-height: 1.7; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; } .chips .px { padding: 2px 10px; font-size: 12px; min-height: 28px; } .chips [aria-pressed=true] { background: #f9d65c; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 92px; gap: 3px; margin-top: 12px; }
+  .cal > b { padding: 2px 4px; font-size: 12px; color: #5e4a52; }
+  .cal button { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-height: 74px; min-width: 0; padding: 4px; border-radius: 0; color: inherit; background: #fbe8d6; text-align: left; font-size: 11.5px; justify-content: flex-start; }
+  .cal button:hover { background: #f7dcc3; } .cal button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); } .cal .out { opacity: .4; }
+  .cal .d { font-weight: 650; font-size: 12px; } .cal .today .d { align-self: flex-start; padding: 0 5px; background: var(--ink); color: #fff; }
+  .cal .it { display: flex; align-items: center; gap: 4px; min-width: 0; } .cal .it .sq { width: 14px; height: 14px; font-size: 9px; } .cal .it span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal .wk { background: #ecd5c4; } .cal .wk b { font-size: 15px; }
+  .none { padding: 26px 0; text-align: center; color: #5e4a52; }
+  @media (max-width: 720px) {
+    #reportDlg > header { flex-wrap: wrap; } #repMonth { order: 3; width: 100%; justify-content: center; } #reportDlg h2 { margin-right: auto; }
+    #repTabs { flex-wrap: wrap; padding: 0 4px; } #repTabs [data-tab] { padding-inline: 11px; } #repWho { order: -1; width: 100%; margin: 0; } #repPage { padding: 12px; }
+    .pRow { grid-template-columns: 1fr; } .pRow .id { grid-row: auto; flex-direction: row; align-items: center; } .pRow .id .sprite { width: 48px; height: 58px; background-size: 288px 256px; background-position: 0 -4px; }
+    .figs { grid-template-columns: repeat(3, 1fr); } .more > td > div { grid-template-columns: 1fr; gap: 6px; }
+    .cal { grid-template-columns: repeat(7, minmax(0, 1fr)) 50px; } .cal button { min-height: 52px; padding: 3px; } .cal .it span, .cal .wk small { display: none; } .cal .items { display: flex; flex-wrap: wrap; gap: 2px; }
+  }
+
+  /* post-its on a member's screen */
+  #postits { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+  .postit { --ink: #3a2530; position: absolute; box-sizing: border-box; width: min(190px, 44vw); padding: 16px 11px 10px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; color: var(--ink); font-size: 12px; overflow-wrap: anywhere;
+    background: var(--paper); box-shadow: inset 0 -4px #0001, 3px 5px 0 #0004; }
+  .postit::before { content: ''; position: absolute; top: -5px; left: calc(50% - 24px); width: 48px; height: 13px; background: #fff9; box-shadow: inset 0 0 0 1px #fff6; } /* tape */
+  .postit.held { cursor: grabbing; box-shadow: inset 0 -4px #0001, 8px 14px 0 #0003; transform: rotate(-2deg) scale(1.03); }
+  .postit.arrive { animation: stick .45s ease-out; }
+  @keyframes stick { 0% { transform: translateY(-40px) rotate(-9deg) scale(1.25); opacity: 0; } 70% { transform: rotate(2deg) scale(.97); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .postit.arrive { animation: none; } }
+  .postit .name { display: block; width: 100%; padding: 0; background: none; color: inherit; text-align: left; font-size: 14px; font-weight: 700; line-height: 1.3; cursor: inherit; }
+  .postit .new { display: inline-block; margin-top: 6px; padding: 1px 6px; font-size: 11px; background: #a3272d; color: #fff; }
+  .postit .faces { display: flex; margin-top: 7px; }
+  .postit .step { display: flex; gap: 6px; width: 100%; margin-top: 7px; padding: 3px 0; background: none; color: inherit; text-align: left; font-size: 12px; line-height: 1.35; }
+  .postit .step i { flex: none; box-sizing: border-box; width: 14px; height: 14px; margin-top: 1px; background: #fff9; border: 2px solid var(--ink); }
+  .postit .step:hover i { background: #186e68; }
+  .postit footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; font-weight: 600; }
+  .postit footer .px { padding: 3px 8px; font-size: 12px; min-height: 28px; white-space: nowrap; }
+  .postit .due.near, .postit .due.late { color: #8f1d24; font-weight: 700; }
+
+  /* a new task: one sheet of paper to fill in and pin up */
+  #composeDlg { box-sizing: border-box; width: min(500px, calc(100vw - 24px)); padding: 0; background: #fff4e8; box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 0 14px 0 -2px #0004; }
+  #composeDlg::before { content: ''; position: absolute; top: -9px; left: calc(50% - 8px); width: 16px; height: 16px; background: #f2668b; box-shadow: inset 4px 4px #fff8, inset -3px -3px #0003, 0 0 0 3px var(--ink); }
+  #taskForm { display: grid; gap: 16px; padding: 24px 20px 18px; max-height: calc(100dvh - 60px); box-sizing: border-box; overflow-y: auto; }
+  #taskForm label, #taskForm fieldset { margin: 0; }
+  #taskForm fieldset { border: 0; padding: 0; min-width: 0; }
+  #taskForm legend, #taskForm label > span { padding: 0; font-size: 13px; font-weight: 650; color: #6b4a50; }
+  #taskForm input:not([type=checkbox]), #taskForm textarea { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin-top: 4px; padding: 7px 8px; border: 2px solid #cdae9e; border-radius: 0; background: #fffbf6; color: var(--ink); font: inherit; font-weight: 400; }
+  #taskForm input[name=title] { padding: 4px 0; border-width: 0 0 3px; background: none; font-size: 20px; font-weight: 700; }
+  #taskForm input:focus, #taskForm textarea:focus { outline: none; border-color: #186e68; }
+  #taskForm ::placeholder { color: #8a6f70; opacity: 1; }
   #taskForm textarea { resize: vertical; }
-  .taskTimes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,175px),1fr)); gap: 0 10px; }
-  #taskForm button { margin-top: 12px; }
-  #tasksDlg button:not(.ghost) { background: #186e68; }
-  #taskList h3 { font-size: 14px; margin: 14px 0 6px; }
-  .taskCard { margin: 7px 0; padding: 12px; background: #fffaf4; border: 1px solid #ded0c4; border-radius: 9px; overflow-wrap: anywhere; }
-  .taskCard p { opacity: 1; margin: 5px 0; white-space: pre-wrap; }
-  .taskCard small { display: block; color: #5e515e; margin-top: 4px; }
-  .taskCard button { margin-top: 8px; }
-  #taskError { color: #8e272b; }
-  /* my tasks, one card each, always on screen */
-  /* my tasks: a compact log in the minimap's style, one row per task, grouped by day (newest first) */
-  #taskWidgets { left: max(10px, env(safe-area-inset-left)); top: calc(8px + min(150px, 22vw) * .5 + 16px); /* below the logo, which is about half as tall as wide */ width: min(210px, 46vw); max-height: min(300px, calc(100% - 220px)); overflow-y: auto; flex-direction: column; align-items: stretch; gap: 0; padding: 0 6px 6px; background: #241e2a; border: 1px solid #716275; border-radius: 8px; box-shadow: 0 2px 6px #0005; color: #f4ecf6; font-size: 11px; scrollbar-width: thin; scrollbar-color: #716275 transparent; }
-  #taskWidgets h4 { position: sticky; top: 0; margin: 0; padding: 6px 2px 4px; background: #241e2a; color: #b9aabd; font-size: 10px; font-weight: 600; letter-spacing: .04em; }
-  .tr { display: grid; grid-template-columns: 10px 1fr auto auto; align-items: center; gap: 6px; padding: 4px 2px; border-top: 1px solid #3a3040; }
-  .tr .dot { width: 6px; height: 6px; border-radius: 1px; background: #8a7a8c; }
-  .tr.busy .dot { background: #e0533d; } .tr.late .dot { background: #ffb020; } .tr.done .dot { background: #3ddc84; }
-  .tr .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tr.done .name, .tr.done .t { color: #8d7f91; }
-  .tr .t { font-variant-numeric: tabular-nums; font-weight: 700; }
-  .tr.late .t { color: #ffb020; }
-  .tr button { all: unset; cursor: pointer; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4px; background: #3a3040; color: #f4ecf6; font-size: 10px; }
-  .tr button:hover { background: #2bb3a3; } .tr button:disabled { opacity: .4; }
-  .tr .acts { display: flex; gap: 3px; } .tr .acts button:last-child:hover { background: #e0533d; }
-  .tr.review .dot { background: #4aa3ff; } .tr.review .t { color: #8fc6ff; }
-  .tr .name { cursor: pointer; } .tr .name:hover { text-decoration: underline; }
+  #whoPick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  #whoPick label { position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; margin: 2px; cursor: pointer; font-weight: 600; background: #f5dfcf; box-shadow: 0 -2px #cdae9e, 0 2px #cdae9e, -2px 0 #cdae9e, 2px 0 #cdae9e; }
+  #whoPick label:has(:checked) { background: #c4e8dd; box-shadow: 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
+  #whoPick label:has(:focus-visible) { outline: 3px solid #2f6fe0; outline-offset: 3px; }
+  #whoPick input { position: absolute; opacity: 0; }
+  #whoPick small { display: block; font-weight: 400; color: #5e4a52; }
+  #whoPick label:has(:disabled) { cursor: not-allowed; background: #eee3da; }
+  #whoPick label:has(:disabled) .face { filter: grayscale(1); opacity: .6; }
+  #tlEdit > li { grid-template-columns: 14px 178px 1fr; align-items: center; }
+  #tlEdit .node { align-self: center; margin: 0; }
+  #tlEdit > li:not(:last-child)::after { top: 50%; bottom: -50%; }
+  #tlEdit input { margin: 0; padding: 5px 6px; font-size: 13px; }
+  #tlEdit b { font-size: 13px; }
+  #tlEdit .do { display: flex; gap: 4px; }
+  #tlEdit .do button { flex: none; width: 32px; padding: 0; background: none; color: #6b4a50; font-size: 18px; }
+  #taskForm .line { position: relative; margin-top: 10px; }
+  #addStep { position: absolute; top: -32px; right: 0; padding: 4px 9px; font-size: 13px; min-height: 30px; }
+  #dueQuick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  #dueQuick button { padding: 4px 9px; font-size: 13px; min-height: 30px; }
+  #dueQuick button[aria-pressed=true] { background: #f9d65c; }
+  #taskForm .foot { position: sticky; bottom: -18px; z-index: 2; display: flex; gap: 12px; justify-content: flex-end; margin: 0 -20px -18px; padding: 10px 20px 16px; background: #fff4e8; border-top: 2px solid #ecd5c4; }
+  @media (max-width: 720px) { /* columns side by side, swiped one at a time */
+    #taskCols { grid-auto-columns: min(74vw, 290px); overflow-x: auto; scroll-snap-type: x proximity; }
+    .col { scroll-snap-align: center; }
+    #tlEdit > li { grid-template-columns: 14px 1fr; }
+    #tlEdit > li > :nth-child(3) { grid-column: 2; margin-top: 4px; }
+    #tlEdit .node { align-self: start; margin-top: 9px; }
+    #tlEdit > li:not(:last-child)::after { top: 12px; bottom: -8px; }
+  }
   /* meeting notes: same dark panel, right side, only in the meeting room while the meeting is live */
   #notesPanel { right: max(10px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(280px, 44vw); flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; background: #241e2a; border: 1px solid #716275; border-radius: 8px; box-shadow: 0 2px 6px #0005; color: #f4ecf6; font-size: 11px; }
   #notesPanel header { display: flex; gap: 6px; align-items: baseline; } #notesPanel header b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -98,11 +279,9 @@
   #historyDlg summary small { font-weight: 400; color: #6d5f6f; margin-left: 6px; }
   #historyDlg h3 { font-size: 13px; margin: 12px 0 4px; color: #6d5f6f; }
   #historyDlg pre { margin: 0; white-space: pre-wrap; font: 14px/1.55 system-ui; }
-  #taskWidgets h4 small { float: right; font-weight: 400; color: #8d7f91; }
-  .tr .bar { grid-column: 2 / -1; height: 2px; background: #3a3040; } .tr .bar i { display: block; height: 100%; background: #e0533d; }
   .tag.done { background: #c9ecd9; } .tag.late { background: #f6c9c3; }
-  #taskEmote { position: absolute; transform: translate(-50%, -100%); color: #362d32; background: #fff0bf; border: 2px solid #644a46; border-radius: 12px; box-shadow: 0 2px 0 #443244; padding: 5px 9px; font-weight: 650; white-space: nowrap; }
-  #taskEmote::after { content: ''; position: absolute; bottom: -5px; left: calc(50% - 4px); width: 7px; height: 7px; background: #fff0bf; border: solid #644a46; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #boardBtn, #reportBtn, #reviewBtn { position: absolute; transform: translate(-50%, -100%); color: #362d32; background: #fff0bf; border: 2px solid #644a46; border-radius: 12px; box-shadow: 0 2px 0 #443244; padding: 5px 9px; font-weight: 650; white-space: nowrap; }
+  #boardBtn::after, #reportBtn::after, #reviewBtn::after { content: ''; position: absolute; bottom: -5px; left: calc(50% - 4px); width: 7px; height: 7px; background: #fff0bf; border: solid #644a46; border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .member { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #e4d6cb; }
   .member > div { flex: 1; min-width: 0; }
   .member small { display: block; opacity: .6; overflow: hidden; text-overflow: ellipsis; }
@@ -144,8 +323,10 @@
 <div>
   <div id="stage">
     <canvas id="c" width="640" height="384"></canvas>
-    <button id="taskEmote" hidden></button>
-    <div id="taskWidgets" class="hud" hidden></div>
+    <button id="boardBtn" hidden></button>
+    <button id="reportBtn" hidden><img src="../assets/ui/icons/report.png" alt="">รีพอร์ตทีม</button>
+    <button id="reviewBtn" hidden><img src="../assets/ui/icons/submitted.png" alt=""><b></b></button>
+    <div id="postits" hidden></div>
     <div id="screenView" class="hud" hidden>
       <header><span id="screenTabs"></span><button id="screenMin" title="พับ/กาง">–</button><button id="screenFull" title="เต็มจอ">⛶</button></header>
       <video id="screenVideo" autoplay playsinline muted></video>
@@ -194,6 +375,7 @@
         <p>เปิดอีกแท็บแล้วเลือกอีกบัญชีเพื่อทดสอบพร้อมกัน</p>
         <button data-role="lead">เข้าด้วยบัญชีหัวหน้า</button>
         <button data-role="member">เข้าด้วยบัญชีสมาชิก</button>
+        <button data-role="member2">เข้าด้วยบัญชีสมาชิก 2</button>
       </div>
       <div id="waitStep" hidden>
         <h1>ส่งคำขอเข้าทีมแล้ว</h1>
@@ -217,21 +399,59 @@
   <div id="historyList"></div>
 </dialog>
 <dialog id="tasksDlg" aria-labelledby="tasksTitle">
-  <header><h2 id="tasksTitle">งานของฉัน</h2><button class="ghost" onclick="this.closest('dialog').close()">ปิด</button></header>
-  <details id="taskComposer" hidden><summary>มอบหมายงานใหม่</summary>
-    <form id="taskForm">
-      <label>ชื่องาน<input name="title" maxlength="120" required></label>
-      <label>ผู้รับผิดชอบ<select name="assignee" required></select></label>
-      <label>รายละเอียดงาน<textarea name="brief" maxlength="2000" rows="2"></textarea></label>
-      <div class="taskTimes">
-        <label>เวลาเริ่ม<input name="startAt" type="datetime-local" required></label>
-        <label>กำหนดส่ง<input name="dueAt" type="datetime-local" required></label>
-      </div>
-      <button type="submit">ส่งงานให้สมาชิก</button>
-    </form>
-  </details>
+  <header><h2 id="tasksTitle">งานของฉัน</h2>
+    <button id="composeBtn" class="px go" hidden>+ โพสต์งาน</button>
+    <button class="px" onclick="this.closest('dialog').close()">ปิด</button></header>
   <p id="taskError" role="alert"></p>
-  <section id="taskList" aria-label="รายการงาน"></section>
+  <ul id="mates" aria-label="ลากการ์ดงานมาใส่คนที่จะให้ทำ" hidden></ul>
+  <div id="taskCols"></div>
+</dialog>
+
+<dialog id="composeDlg" aria-label="โพสต์งาน">
+  <form id="taskForm">
+    <label><span>งาน</span><input name="title" maxlength="120" placeholder="ชื่องาน" autocomplete="off" required></label>
+    <fieldset><legend>ให้ใครทำ (ยังไม่เลือกก็ได้ งานจะเข้ากองไว้ก่อน)</legend><div id="whoPick"></div></fieldset>
+    <label><span>รายละเอียด</span><textarea name="brief" maxlength="2000" rows="2" placeholder="อยากได้อะไร ส่งแบบไหน"></textarea></label>
+    <fieldset><legend>กำหนดส่ง</legend>
+      <div id="dueQuick">
+        <button type="button" class="px" data-none>ยังไม่กำหนด</button>
+        <button type="button" class="px" data-hours="1">1 ชม.</button>
+        <button type="button" class="px" data-hours="3">3 ชม.</button>
+        <button type="button" class="px" data-day="0">วันนี้ 18:00</button>
+        <button type="button" class="px" data-day="1">พรุ่งนี้ 18:00</button>
+      </div></fieldset>
+    <fieldset class="line"><legend>ไทม์ไลน์</legend>
+      <button type="button" id="addStep" class="px">+ เพิ่มขั้นตอน</button>
+      <ol id="tlEdit" class="tl">
+        <li><i class="node"></i><input name="startAt" type="datetime-local" aria-label="เวลาเริ่ม" required><b>เริ่มงาน</b></li>
+        <li class="end"><i class="node"></i><input name="dueAt" type="datetime-local" aria-label="กำหนดส่ง"><b>ส่งงาน</b></li>
+      </ol></fieldset>
+    <p id="composeError" role="alert"></p>
+    <div class="foot"><button type="button" class="px" id="dropTask" hidden>ลบงานนี้</button><button type="button" class="px" onclick="this.closest('dialog').close()">ยกเลิก</button><button type="submit" class="px go"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dueDlg" aria-labelledby="dueTitle">
+  <form>
+    <h2 id="dueTitle"></h2>
+    <div class="quick">
+      <button type="button" class="px" data-hours="1">1 ชม.</button>
+      <button type="button" class="px" data-hours="3">3 ชม.</button>
+      <button type="button" class="px" data-day="0">วันนี้ 18:00</button>
+      <button type="button" class="px" data-day="1">พรุ่งนี้ 18:00</button>
+    </div>
+    <label>หรือเลือกเอง<input name="due" type="datetime-local" required></label>
+    <p role="alert"></p>
+    <div class="foot"><button type="button" class="px" onclick="this.closest('dialog').close()">ยกเลิก</button><button type="submit" class="px go">มอบหมายงาน</button></div>
+  </form>
+</dialog>
+
+<dialog id="reportDlg" aria-labelledby="reportTitle">
+  <header><h2 id="reportTitle">รีพอร์ตทีม</h2>
+    <div id="repMonth"><button class="px" data-month="-1" aria-label="เดือนก่อน">◀</button><b aria-live="polite"></b><button class="px" data-month="1" aria-label="เดือนถัดไป">▶</button></div>
+    <button class="px" onclick="this.closest('dialog').close()">ปิด</button></header>
+  <nav id="repTabs"></nav>
+  <div id="repPage"></div>
 </dialog>
 
 <dialog id="nameDlg" aria-labelledby="nameLabel"><form id="nameForm">
@@ -341,17 +561,37 @@ const ROOMS = [
     ['plant_3', 52, 160, [22, 8]], ['plant_4', 396, 284, [24, 8]],
   ],
     seats: [[224, 256], [156, 192], [292, 192], [156, 226], [292, 226], [181, 256], [267, 256]] },
+  // across the corridor from the studio, so its door is in the back wall
+  { name: 'assign', sign: ['Assign Room', '#8b5cc7'], tx: 0, ty: 14, map: `
+#########..#########
+#########..#########
+#########..#########
+#..................#
+#..................#
+#..................#
+#..................#
+#..................#
+#..................#
+####################`, furniture: [
+    ['quest_board', 160, 168, [80, 10]], ['whiteboard', 480, 170, [60, 10]],
+    ['meeting_table', 320, 250, [104, 60]],
+    ['bookshelf', 85, 270, [78, 20]], ['fig_plant', 45, 150, [20, 8]],
+    ['sofa', 545, 262, [70, 22]], ['lamp', 594, 230, [14, 8]],
+    ['plant_4', 590, 150, [24, 8]], ['plant_3', 150, 276, [22, 8]],
+  ] },
 ];
 for (const r of ROOMS) { r.rows = r.map.trim().split('\n'); r.w = r.rows[0].length; r.h = r.rows.length; }
 const CORRIDOR_ROW = 12;
 const MAP_W = Math.max(...ROOMS.map(r => r.tx + r.w));
-const MAP = Array.from({ length: CORRIDOR_ROW + 3 }, () => Array(MAP_W).fill('#'));
+const MAP = Array.from({ length: Math.max(...ROOMS.map(r => r.ty + r.h)) }, () => Array(MAP_W).fill('#'));
 for (const r of ROOMS) r.rows.forEach((row, y) => [...row].forEach((c, x) => MAP[r.ty + y][r.tx + x] = c));
 for (const y of [CORRIDOR_ROW, CORRIDOR_ROW + 1]) for (let x = 1; x < MAP_W - 1; x++) MAP[y][x] = '.';
-const world = load(`${ASSETS}/rooms/world.png`);
+const world = load(`${ASSETS}/rooms/world.png?v=2`);
 
-const SIGNS = ROOMS.map(r => ({ label: r.sign[0], color: r.sign[1],
-  right: (r.tx + r.rows.at(-1).indexOf('.')) * TILE - 10, y: (r.ty + r.h) * TILE - 24 }));
+const SIGNS = ROOMS.map(r => { // beside the door, which is in the bottom wall, or the back wall south of the corridor
+  const south = r.ty > CORRIDOR_ROW, door = r.rows.at(south ? 0 : -1).indexOf('.');
+  return { label: r.sign[0], color: r.sign[1], right: (r.tx + door) * TILE - (south ? 16 : 10), y: south ? r.ty * TILE - 1 : (r.ty + r.h) * TILE - 24 };
+});
 function drawSign(s) {
   g.font = 'bold 7px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle';
   const w = Math.ceil(g.measureText(s.label).width) + 14, x = s.right - w;
@@ -389,7 +629,7 @@ function drawMinimap(people, room, camX, camY) {
   if ($('mapRoom').textContent !== label) $('mapRoom').textContent = label;
 }
 function fit() {
-  // about 384 world px tall like the desktop view; never more than the world (1472×480) can fill
+  // about 384 world px tall like the desktop view; never wider than the world (1472) can fill, and no closer-out than 480 tall on phones
   const scale = Math.max(Math.min(innerHeight, innerWidth * 1.2) / 384, innerWidth / 1472, innerHeight / 480);
   // VW×VH = how much of the world is in view. The canvas itself has one pixel per screen pixel
   // and is drawn zoomed by K, so text stays sharp while the art keeps its hard pixels.
@@ -451,19 +691,15 @@ const send = (type, data = {}) => fetch(apiUrl(`/send?id=${myId}`), { method: 'P
 const others = new Map(); // id -> person
 let me = null, meeting = null;
 
-// working on a started task: "busy" pill over the head, counting down to the due time
-function countdown(ms) {
-  const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, pad = n => String(n).padStart(2, '0');
-  return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60);
-}
-function drawBusy(p, x, y) {
-  const text = `💻 ยุ่ง ${countdown(p.busyUntil - Date.now())}`;
+// working on a started task: its title over the head, "+1" if there is another
+function drawDoing([title, ...more], x, y) {
+  const chars = [...title], text = `💻 ${chars.length > 28 ? chars.slice(0, 27).join('') + '…' : title}${more.length ? ` +${more.length}` : ''}`;
   g.font = 'bold 6px system-ui'; g.textAlign = 'center';
   const w = g.measureText(text).width + 8;
-  g.fillStyle = '#e0533d'; g.beginPath(); g.roundRect(x - w / 2, y - 9, w, 10, 4); g.fill();
-  g.fillStyle = '#fff'; g.fillText(text, x, y - 2);
+  g.fillStyle = '#f9d65c'; g.beginPath(); g.roundRect(x - w / 2, y - 9, w, 10, 4); g.fill();
+  g.fillStyle = '#3a2530'; g.fillText(text, x, y - 2);
 }
-let myBusy = null;
+let myDoing = [];
 function person(p) {
   const c = CHARS[p.char];
   return { ...p, name: p.user || c.name, color: c.color, sheet: c.sheet, t: 0, tx: p.x, ty: p.y };
@@ -487,9 +723,9 @@ function onEvent(e) {
     renderPicks();
   }
   if (m.type === 'join') { others.set(m.player.id, person(m.player)); renderPicks(); }
-  if (m.type === 'busy') { // our own can arrive just before `me` exists (sent while joining)
-    if (m.id === myId) myBusy = m.until;
-    const p = m.id === myId ? me : others.get(m.id); if (p) p.busyUntil = m.until;
+  if (m.type === 'doing') { // our own can arrive just before `me` exists (sent while joining)
+    if (m.id === myId) myDoing = m.titles;
+    const p = m.id === myId ? me : others.get(m.id); if (p) p.doing = m.titles;
   }
   if (m.type === 'leave') { others.delete(m.id); hangUp(m.id); renderPicks(); }
   if (m.type === 'rename') {
@@ -504,6 +740,9 @@ function onEvent(e) {
   if (m.type === 'meeting') onMeeting(m, true);
   if (m.type === 'tasks') updateTasks(m.tasks, m.changed);
   if (m.type === 'reviewed') toast(m.ok ? `👍 หัวหน้าให้ผ่านงาน "${m.title}"` : `↩ หัวหน้าขอให้แก้งาน "${m.title}"`, m.ok ? '#2bb3a3' : '#e0a800');
+  if (m.type === 'mateDone') toast(`✅ ${m.name} ส่งงาน "${m.title}" ที่ทำด้วยกันแล้ว`, '#2bb3a3');
+  if (m.type === 'dueSoon') dueSoon(m.id);
+  if (m.type === 'taskDone') document.querySelector(`.toast[data-task="${m.id}"]`)?.remove();
   if (m.type === 'taskDone') toast(`✅ ${m.name} ส่งงาน "${m.title}"${m.late ? ' (เลยกำหนด)' : ''}`, m.late ? '#e0a800' : '#2bb3a3', ['ดูงาน', () => openTasks(m.id)]);
   if (m.type === 'signal') onSignal(m.from, m.data);
   if (m.type === 'replaced') { // opened again in another tab / device: this one steps aside for good
@@ -511,8 +750,8 @@ function onEvent(e) {
     for (const id of [...peers.keys()]) hangUp(id);
     mic?.getTracks().forEach(t => t.stop());
     me = null;
-    $('tasksDlg').close();
-    for (const id of ['top', 'voice', 'joy', 'brand', 'pickStep', 'login', 'waitStep', 'taskEmote', 'taskWidgets']) $(id).hidden = true;
+    $('tasksDlg').close(); $('composeDlg').close(); $('reportDlg').close();
+    for (const id of ['top', 'voice', 'joy', 'brand', 'pickStep', 'login', 'waitStep', 'boardBtn', 'reportBtn', 'reviewBtn', 'postits']) $(id).hidden = true;
     $('lobby').hidden = false;
     $('lobbyMsg').innerHTML = 'บัญชีนี้เปิดเกมในแท็บหรือเครื่องอื่นแล้ว<br><button onclick="location.reload()" style="margin-top:10px">ใช้ที่นี่แทน</button>';
   }
@@ -606,11 +845,8 @@ const STATUS = { approved: 'สมาชิก', pending: 'รออนุมั
 async function refreshTeam() {
   if (!account?.lead) return;
   const t = await (await fetch(apiUrl('/team'))).json();
-  const select = $('taskForm').elements.assignee, selected = select.value;
-  const membersForTasks = t.people.filter(p => !p.lead && p.status === 'approved');
-  select.replaceChildren(...membersForTasks.map(p => new Option(p.name, p.email)));
-  if (membersForTasks.some(p => p.email === selected)) select.value = selected;
-  if (!select.options.length) select.add(new Option('ยังไม่มีสมาชิกที่อนุมัติแล้ว', ''));
+  teamPeople = t.people;
+  drawWho(); drawBoard();
   const pending = t.people.filter(p => p.status === 'pending').length;
   const members = t.people.filter(p => p.status === 'approved').length;
   $('pendingBadge').hidden = !pending; $('pendingBadge').textContent = pending;
@@ -735,13 +971,13 @@ $('picks').onclick = async e => {
     return;
   }
   account.char = char;
-  me = { ...person({ id: myId, user: account.name, char, ...at(...CHARS[char].spawn), dir: 'down', moving: false }), you: true, busyUntil: myBusy };
+  me = { ...person({ id: myId, user: account.name, char, ...at(...CHARS[char].spawn), dir: 'down', ...lastSpot(char), moving: false }), you: true, doing: myDoing };
   sendMove(true);
   $('lobby').hidden = true; $('brand').hidden = false; $('top').hidden = false; $('voice').hidden = false;
   $('joy').hidden = !matchMedia('(pointer: coarse)').matches;
   $('schedule').hidden = !account.lead;
   $('teamBtn').hidden = !account.lead;
-  updateTasks(dailyTasks);
+  updateTasks([...dailyTasks, ...pile]);
   refreshTeam();
   $('mic').hidden = !mic;
   if (!mic) toast(window.isSecureContext ? '🔇 ไม่ได้อนุญาตไมโครโฟน: ฟังได้อย่างเดียว' : '🔇 ไมค์ใช้ได้เฉพาะลิงก์ https: ตอนนี้ฟังได้อย่างเดียว', '#e0a800');
@@ -749,11 +985,22 @@ $('picks').onclick = async e => {
   if (meeting && involved(meeting)) onMeeting({ meeting, event: meeting.live ? 'start' : 'invite' });
 };
 
+// a refresh puts you back where you stood (kept per tab); a spot that is no longer walkable falls back to the spawn
+function lastSpot(char) {
+  try {
+    const s = JSON.parse(sessionStorage.getItem('spot:' + char));
+    if (s && s.dir in DIRS && canStand(s.x, s.y)) return { x: s.x, y: s.y, dir: s.dir };
+  } catch {}
+  return {};
+}
+function saveSpot() { if (me) sessionStorage.setItem('spot:' + me.char, JSON.stringify({ x: me.x, y: me.y, dir: me.dir })); }
+addEventListener('pagehide', saveSpot);
 let lastSent = 0, sentState = '';
 function sendMove(force) {
   const state = `${Math.round(me.x)},${Math.round(me.y)},${me.dir},${me.moving}`;
   if (state === sentState || (!force && performance.now() - lastSent < 90)) return;
   sentState = state; lastSent = performance.now();
+  saveSpot();
   send('move', { x: Math.round(me.x), y: Math.round(me.y), dir: me.dir, moving: !!me.moving });
 }
 
@@ -878,117 +1125,479 @@ function volume(a, b) {
 }
 
 // ---------- daily tasks ----------
-let dailyTasks = [], bubbleTaskId = null, taskDraft = null;
+let teamPeople = []; // the lead's list, for faces on the board
+let dailyTasks = [], pile = [], taskDraft = null; // pile: posted by the lead, nobody on them yet (lead only)
 const taskDay = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
 const taskTime = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const taskStamp = time => taskDay.format(time) + ' · ' + taskTime.format(time);
-// task log: rows built when tasks change; only the clocks are touched every second, so buttons stay clickable
-let myTasks = [], logScrolled = false;
-function taskRow(t, lead) {
-  const id = esc(t.id), name = `<span class="name" data-open="${id}" title="${esc(t.title)}">${t.redo && !t.doneAt ? '↩ ' : ''}${esc(t.title)}</span>`;
-  if (t.approvedAt) return `<div class="tr done"><i class="dot"></i>${name}<span class="t">👍 ผ่าน</span><span></span></div>`;
-  if (t.doneAt) return lead
-    ? `<div class="tr review"><i class="dot"></i>${name}<span class="t">ส่ง ${taskTime.format(t.doneAt)}</span><span class="acts"><button data-pass="${id}" title="ผ่าน">👍</button><button data-redo="${id}" title="ให้แก้">↩</button></span></div>`
-    : `<div class="tr done"><i class="dot"></i>${name}<span class="t">รอตรวจ</span><span></span></div>`;
-  if (!t.startedAt) return `<div class="tr"><i class="dot"></i>${name}<span class="t">${taskTime.format(t.startAt)}</span>${lead ? '<span></span>' : `<button data-start="${id}" title="เริ่มงาน">▶</button>`}</div>`;
-  return `<div class="tr busy" data-clock="${id}"><i class="dot"></i>${name}<span class="t"></span>${lead ? '<span></span>' : `<button data-finish="${id}" title="เสร็จแล้ว">✓</button>`}<div class="bar"><i></i></div></div>`;
-}
-const rank = t => t.approvedAt ? 4 : t.doneAt ? 0 : t.startedAt ? 1 : 2;
-function drawWidgets() {
-  const today = taskDay.format(Date.now()), yesterday = taskDay.format(Date.now() - 864e5);
-  const groups = new Map();
-  if (account.lead) { // team board: per member, today's tasks plus anything still open or waiting for review
-    for (const t of myTasks.filter(t => !t.approvedAt || taskDay.format(t.startAt) === today).sort((a, b) => rank(a) - rank(b) || a.dueAt - b.dueAt))
-      groups.set(t.assigneeName, [...(groups.get(t.assigneeName) || []), t]);
-    $('taskWidgets').innerHTML = [...groups].map(([who, list]) => {
-      const waiting = list.filter(t => t.doneAt && !t.approvedAt).length, busy = list.some(t => t.startedAt && !t.doneAt);
-      return `<h4>${esc(who)}<small>${waiting ? 'รอตรวจ ' + waiting : busy ? 'กำลังทำ' : 'ว่าง'}</small></h4>` + list.map(t => taskRow(t, true)).join('');
-    }).join('') || '<h4>ยังไม่มีงานของทีม</h4>';
-  } else { // my log: newest day first
-    for (const t of [...myTasks].sort((a, b) => b.startAt - a.startAt)) { const d = taskDay.format(t.startAt); groups.set(d, [...(groups.get(d) || []), t]); }
-    $('taskWidgets').innerHTML = [...groups].map(([day, list]) =>
-      `<h4 ${day === today ? 'id="logToday"' : ''}>${day === today ? 'วันนี้' : day === yesterday ? 'เมื่อวาน' : day}</h4>` +
-      list.sort((a, b) => rank(a) - rank(b) || a.dueAt - b.dueAt).map(t => taskRow(t, false)).join('')).join('');
-  }
-  tickWidgets();
-  if (!logScrolled && $('logToday')) { $('logToday').scrollIntoView({ block: 'start' }); logScrolled = true; }
-}
-function tickWidgets() {
-  const now = Date.now();
-  for (const row of document.querySelectorAll('#taskWidgets [data-clock]')) {
-    const t = myTasks.find(t => t.id === row.dataset.clock); if (!t) continue;
-    const left = t.dueAt - now;
-    row.classList.toggle('late', left <= 0);
-    row.querySelector('.t').textContent = left > 0 ? countdown(left) : '+' + countdown(-left);
-    row.querySelector('.bar i').style.width = Math.min(100, (now - t.startedAt) / Math.max(1, t.dueAt - t.startedAt) * 100) + '%';
-  }
-}
-setInterval(tickWidgets, 1000);
-$('taskWidgets').onclick = e => {
-  const open = e.target.closest('[data-open]'); if (open) return openTasks(open.dataset.open);
-  const b = e.target.closest('button'); if (!b) return;
-  const d = b.dataset, [type, payload, done] =
-    d.finish ? ['finishTask', { taskId: d.finish }, '✅ ส่งงานแล้ว รอหัวหน้าตรวจ'] :
-    d.start ? ['startTask', { taskId: d.start }] :
-    d.pass ? ['reviewTask', { taskId: d.pass, ok: true }, '👍 ให้ผ่านแล้ว'] :
-    ['reviewTask', { taskId: d.redo, ok: false }, '↩ ส่งกลับให้แก้แล้ว'];
-  submitTaskAction(b, type, payload).then(ok => ok ? done && toast(done, '#2bb3a3') : toast($('taskError').textContent, '#e0533d'));
-};
 function updateTasks(list, changed) {
-  dailyTasks = [...list].sort((a, b) => a.startAt - b.startAt || a.dueAt - b.dueAt);
+  const before = [...dailyTasks, ...pile].find(t => t.id === changed), after = list.find(t => t.id === changed);
+  const fresh = after && (!before || colOf(before) !== colOf(after)) && changed; // new on the board, or moved column
+  if (before && !after && !account.lead) toast(`↩ หัวหน้าเอางาน “${before.title}” กลับแล้ว`, '#f9d65c');
+  pile = list.filter(t => !t.people.length);
+  dailyTasks = list.filter(t => t.people.length).sort((a, b) => a.startAt - b.startAt || a.dueAt - b.dueAt);
   const lead = account.lead;
   const title = lead ? 'จัดการงานทีม' : 'งานของฉัน';
   $('tasksTitle').textContent = title;
   const open = dailyTasks.filter(t => lead ? t.doneAt && !t.approvedAt : !t.doneAt).length; // lead: waiting for review; member: not done
   $('tasksBtn').setAttribute('aria-label', title);
   $('tasksBadge').hidden = !open; $('tasksBadge').textContent = open;
-  $('taskComposer').hidden = !lead;
-  const pending = dailyTasks.filter(t => !t.startedAt);
-  const bubble = pending.find(t => t.id === changed) || pending.find(t => t.id === bubbleTaskId) || pending[0];
-  bubbleTaskId = bubble?.id;
-  $('taskEmote').hidden = lead || !me || !bubble;
-  if (!lead && bubble) {
-    $('taskEmote').textContent = '📋 งานใหม่ · ส่ง ' + taskTime.format(bubble.dueAt);
-    $('taskEmote').setAttribute('aria-label', 'เปิดงาน ' + bubble.title);
-  }
-  myTasks = dailyTasks;
-  $('taskWidgets').hidden = !me || (lead ? roomAt(me)?.name !== 'lead' : !myTasks.length);
-  drawWidgets();
-  let day = '';
-  $('taskList').innerHTML = dailyTasks.map(t => {
-    const nextDay = taskDay.format(t.startAt);
-    const heading = day === nextDay ? '' : '<h3>' + nextDay + '</h3>';
-    day = nextDay;
-    return heading + `<article class="taskCard" id="task-${esc(t.id)}" tabindex="-1">
-      <header><strong>${esc(t.title)}</strong>${t.doneAt
-        ? `<span class="tag ${t.doneAt > t.dueAt ? 'late' : 'done'}">${t.approvedAt ? 'ผ่านแล้ว · ' : 'รอตรวจ · '}${t.doneAt > t.dueAt ? 'เลยกำหนด' : 'ตรงเวลา'}</span>`
-        : `<span class="tag">${t.startedAt ? 'กำลังทำ' : 'รอเริ่ม'}</span>`}</header>
-      ${lead ? '<small>ผู้รับผิดชอบ · ' + esc(t.assigneeName) + '</small>' : ''}
-      ${t.brief ? '<p>' + esc(t.brief) + '</p>' : ''}
-      <small>เริ่ม ${taskTime.format(t.startAt)} · กำหนดส่ง ${taskStamp(t.dueAt)}</small>
-      ${t.startedAt ? '<small>เริ่มทำจริง ' + taskStamp(t.startedAt) + '</small>' :
-        lead ? '' : '<button data-start="' + esc(t.id) + '">เริ่มงาน</button>'}
-      ${t.doneAt ? '<small>ส่งงาน ' + taskStamp(t.doneAt) + '</small>' :
-        t.startedAt && !lead ? '<button data-finish="' + esc(t.id) + '">✅ เสร็จแล้ว</button>' : ''}
-    </article>`;
-  }).join('') || '<p>ยังไม่มีงานที่มอบหมาย</p>';
+  $('composeBtn').hidden = !lead;
+  $('reviewBtn').hidden = !lead || !me || !open; // over the lead's head: work handed in, waiting to be checked
+  $('reviewBtn').querySelector('b').textContent = open;
+  $('reviewBtn').setAttribute('aria-label', `มีงานส่งมารอตรวจ ${open} งาน`);
+  $('boardBtn').textContent = lead ? '📋 กระดานงานทีม' : '📋 ดูงานของฉัน';
+  drawBoard(fresh);
+  drawPostits(!before && changed);
+  if ($('reportDlg').open) drawReport();
+  if ($('composeDlg').open) drawWho();
 }
+
+// ---------- task board (kanban) ----------
+const COLS = [
+  ['pile', 'กองงาน', '#d9c8f0', 'งานที่ยังไม่มีคนทำจะกองอยู่ตรงนี้'],
+  ['todo', 'รอเริ่ม', '#fff4e8', 'ไม่มีงานรออยู่'],
+  ['doing', 'กำลังทำ', '#f9d65c', 'ยังไม่มีใครเริ่มงาน'],
+  ['review', 'รอตรวจ', '#f7b3bd', 'ไม่มีงานรอตรวจ'],
+  ['done', 'ผ่านแล้ว', '#a9dfc2', 'งานที่ผ่านแล้วจะอยู่ตรงนี้'],
+];
+const colOf = t => !t.people.length ? 'pile' : t.approvedAt ? 'done' : t.doneAt ? 'review' : t.startedAt ? 'doing' : 'todo';
+// who may move a card where; the server enforces the same rules. [button label, message, payload, primary]
+const movesFor = col => (account.lead
+  ? { todo: { pile: ['เอากลับเข้ากอง', 'takeBack', {}] }, review: { done: ['ผ่าน', 'reviewTask', { ok: true }, true], doing: ['ให้แก้', 'reviewTask', { ok: false }] } }
+  : { todo: { doing: ['เริ่มงาน', 'startTask', {}, true] }, doing: { review: ['ส่งงาน', 'finishTask', {}, true] } })[col] || {};
+$('taskCols').innerHTML = COLS.map(([key, label, tag, empty]) => `<section class="col" data-col="${key}" style="--tag:${tag}" aria-label="${label}">
+  <h3>${label}<b></b></h3>${key === 'pile' ? '<form id="pilePost"><input maxlength="120" placeholder="มีงานเข้า? พิมพ์ชื่องาน" aria-label="ชื่องานที่จะใส่กอง" autocomplete="off" required><button class="px go" aria-label="ใส่กองงาน">+</button></form>' : ''}<ul class="cards" data-empty="${empty}"></ul></section>`).join('');
+let openCard = null, dragging = null;
+const MAX_OPEN = 2; // same limit as the server
+const openCount = email => dailyTasks.filter(t => t.people.some(p => p.email === email) && !t.doneAt).length; // lead only
+const who = t => t.people.map(p => p.name).join(', ');
+const faces = t => `<span class="faces" title="${esc(who(t))}">${t.people.map(p => face(p.char, p.name)).join('')}</span>`;
+const nearDue = t => Date.now() >= t.dueAt - Math.min(30 * 60000, (t.dueAt - t.startAt) / 4); // when the lead is told; same rule as the server
+const leftText = ms => { const m = Math.max(1, Math.ceil(Math.abs(ms) / 6e4)); return m < 60 ? m + ' นาที' : m < 1440 ? `${Math.floor(m / 60)} ชม.${m % 60 ? ` ${m % 60} น.` : ''}` : Math.floor(m / 1440) + ' วัน'; };
+// each hand-in: { at, by, ok, reviewedAt }. Tasks from before this was recorded only know the last one
+const rounds = t => t.subs?.length ? t.subs : t.doneAt ? [{ at: t.doneAt, ok: t.approvedAt ? true : undefined, reviewedAt: t.approvedAt }] : [];
+const firstSent = t => rounds(t)[0]?.at; // on time or late is judged on this; a redo may come after the deadline
+const urgency = t => t.doneAt ? (firstSent(t) > t.dueAt ? 'late' : '') : Date.now() > t.dueAt ? 'late' : nearDue(t) ? 'near' : '';
+const dueHTML = t => `<span class="due ${urgency(t)}">${t.doneAt ? (firstSent(t) > t.dueAt ? 'ส่งช้า' : 'ตรงเวลา') :
+  (Date.now() > t.dueAt ? 'เลยมา ' : 'เหลือ ') + leftText(t.dueAt - Date.now())}</span>`;
+const pct = (t, time) => Math.max(0, Math.min(100, (time - t.startAt) / (t.dueAt - t.startAt) * 100)).toFixed(1) + '%';
+const barHTML = t => `<div class="bar ${urgency(t)}">${dueText(t.startAt)}<i style="--p:${pct(t, t.doneAt || Date.now())}">${
+  (t.steps || []).map(s => `<u class="${s.doneAt ? 'ok' : ''}" style="--at:${pct(t, s.at)}"></u>`).join('')}</i>${dueText(t.dueAt)}</div>`;
+function timelineHTML(t, canTick) {
+  const steps = (t.steps || []).map((s, i) => {
+    const state = s.doneAt ? 'ok' : !t.doneAt && Date.now() > s.at ? 'miss' : '';
+    return `<li class="${state}">${canTick
+      ? `<button class="node" role="checkbox" aria-checked="${!!s.doneAt}" aria-label="${esc(s.text)}" data-step="${i}">${s.doneAt ? '✓' : ''}</button>`
+      : `<i class="node">${s.doneAt ? '✓' : ''}</i>`}<time>${dueText(s.at)}</time><span>${esc(s.text)}${
+      s.doneAt ? `<small>เสร็จ ${dueText(s.doneAt)}${s.by && t.people.length > 1 ? ' · ' + esc(s.by) : ''}</small>` : state ? '<small>ยังไม่เสร็จ</small>' : ''}</span></li>`;
+  }).join('');
+  return `<ol class="tl"><li class="${t.startedAt ? 'ok' : ''}"><i class="node">${t.startedAt ? '✓' : ''}</i><time>${dueText(t.startAt)}</time><span>เริ่มงาน${
+    t.startedAt ? `<small>เริ่มจริง ${dueText(t.startedAt)}</small>` : ''}</span></li>${steps}
+    <li class="${t.doneAt ? 'ok' : 'end'}"><i class="node">${t.doneAt ? '✓' : ''}</i><time>${dueText(t.dueAt)}</time><span>ส่งงาน${
+    t.doneAt ? `<small>ส่งจริง ${dueText(t.doneAt)}</small>` : ''}</span></li></ol>`;
+}
+setInterval(() => { // the clocks on the board and the post-its move without redrawing them
+  for (const el of $('postits').children) el.querySelector('.due').outerHTML = dueHTML(dailyTasks.find(t => t.id === el.dataset.id));
+  if (!$('tasksDlg').open) return;
+  for (const t of dailyTasks) if (!t.doneAt) {
+    const card = $('task-' + t.id); if (!card) continue;
+    const bar = card.querySelector('.bar'); if (bar) bar.outerHTML = barHTML(t);
+    card.querySelector('.due').outerHTML = dueHTML(t);
+  }
+}, 10000);
+
+const face = (char, name) => CHARS[char]
+  ? `<i class="face" style="--c:${CHARS[char].color}66;background-image:url(${ASSETS}/sprites/${char}.png)"></i>`
+  : `<i class="face" style="--c:#8b6f78">${esc([...name][0] || '?')}</i>`;
+function dueText(time) {
+  const day = taskDay.format(time), at = taskTime.format(time);
+  return day === taskDay.format(Date.now()) ? at : day === taskDay.format(Date.now() + 864e5) ? 'พรุ่งนี้ ' + at :
+    new Date(time).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' + at;
+}
+function drawBoard(fresh) {
+  if (!account) return;
+  const was = document.activeElement?.closest('.taskCard') && [document.activeElement.closest('.taskCard').id, document.activeElement.dataset.step];
+  $('tasksDlg').classList.toggle('lead', account.lead);
+  $('taskCols').querySelector('[data-col=pile]').hidden = !account.lead;
+  drawMates(); drawPile(fresh);
+  for (const [key] of COLS.slice(1)) {
+    const list = dailyTasks.filter(t => colOf(t) === key).sort((a, b) => key === 'done' ? b.approvedAt - a.approvedAt : a.dueAt - b.dueAt);
+    const col = $('taskCols').querySelector(`[data-col=${key}]`), moves = Object.entries(movesFor(key));
+    col.querySelector('b').textContent = list.length;
+    col.querySelector('ul').innerHTML = list.map(t => {
+      const id = esc(t.id), canTick = !account.lead && key === 'doing', steps = t.steps || [];
+      const open = openCard === t.id || canTick && steps.length > 0, next = steps.find(s => !s.doneAt);
+      const char = t.people[0].char, shared = t.people.length > 1;
+      return `<li class="taskCard${open ? ' open' : ''}${fresh === t.id ? ' fresh' : ''}" id="task-${id}" data-id="${id}" draggable="${moves.length > 0 || canGive(t)}" style="--pin:${CHARS[char]?.color || '#8b6f78'}">
+        <button class="name" aria-expanded="${open}">${esc(t.title)}</button>
+        ${t.brief ? `<p>${esc(t.brief)}</p>` : ''}
+        ${key === 'done' ? '' : barHTML(t)}
+        ${open && shared ? `<div class="next">ทำด้วยกัน: ${esc(who(t))}</div>` : ''}
+        ${open ? timelineHTML(t, canTick) : key === 'doing' && next ? `<div class="next">ต่อไป ${dueText(next.at)} · ${esc(next.text)}</div>` : ''}
+        ${open && canGive(t) && freeMates(t).length ? `<div class="addWho">เพิ่มคนทำด้วยกัน ${freeMates(t).map(p => `<button data-add="${esc(p.email)}" aria-label="เพิ่ม ${esc(p.name)}" title="${esc(p.name)}">${face(p.char, p.name)}</button>`).join('')}</div>` : ''}
+        <footer>${account.lead || shared ? faces(t) + (shared ? '' : esc(who(t))) : ''}${
+          steps.length ? `<span>${account.lead && !shared ? '· ' : ''}${steps.filter(s => s.doneAt).length}/${steps.length} ขั้น</span>` : ''}${dueHTML(t)}</footer>
+        ${moves.length ? `<div class="acts">${moves.map(([to, [label, , , go]]) => `<button class="px${go ? ' go' : ''}" data-to="${to}">${label}</button>`).join('')}</div>` : ''}
+      </li>`;
+    }).join('');
+  }
+  if (was) $(was[0])?.querySelector(was[1] ? `[data-step="${was[1]}"]` : '.name')?.focus();
+}
+// ----- the pile and the people (lead) -----
+const mates = () => teamPeople.filter(p => !p.lead && p.status === 'approved').sort((a, b) => a.name.localeCompare(b.name, 'th')); // everyone keeps their place on the shelf
+const canGive = t => account.lead && !t.doneAt;
+const on = (t, email) => t.people.some(p => p.email === email);
+const freeMates = t => mates().filter(p => !on(t, p.email) && openCount(p.email) < MAX_OPEN);
+function drawMates() {
+  const list = account.lead ? mates() : [];
+  $('mates').hidden = !list.length;
+  $('mates').innerHTML = list.map(p => {
+    const held = dailyTasks.filter(t => !t.doneAt && on(t, p.email));
+    return `<li class="mate" data-email="${esc(p.email)}">${CHARS[p.char] ? `<i class="sprite" style="background-image:url(${ASSETS}/sprites/${p.char}.png)"></i>` : face(p.char, p.name)}<div><b>${esc(p.name)}</b>${
+      held.map(t => `<span class="slot ${colOf(t)}" title="${esc(t.title)} · ${t.startedAt ? 'กำลังทำ' : 'รอเริ่ม'}">${esc(t.title)}</span>`).join('')}${
+      '<span class="slot free">ว่าง</span>'.repeat(Math.max(0, MAX_OPEN - held.length))}</div></li>`;
+  }).join('') + '<li class="hint">ลากการ์ดจากกองมาใส่น้องได้เลย<br>ลากใส่อีกคนถ้าอยากให้ทำด้วยกัน</li>';
+}
+function drawPile(fresh) {
+  const col = $('taskCols').querySelector('[data-col=pile]'), list = [...pile].sort((a, b) => (a.dueAt || Infinity) - (b.dueAt || Infinity) || 0);
+  col.querySelector('b').textContent = list.length;
+  col.querySelector('ul').innerHTML = list.map(t => `<li class="taskCard${fresh === t.id ? ' fresh' : ''}" id="task-${esc(t.id)}" data-id="${esc(t.id)}" draggable="true" style="--pin:#8b5cc7">
+    <button class="name" data-edit>${esc(t.title)}</button>${t.brief ? `<p>${esc(t.brief)}</p>` : ''}
+    <footer>${t.steps?.length ? `<span>${t.steps.length} ขั้น</span>` : ''}<span class="due ${t.dueAt ? urgency(t) : ''}">${!t.dueAt ? 'ยังไม่กำหนดส่ง' : t.dueAt < Date.now() ? 'เลยกำหนดแล้ว' : 'ส่ง ' + dueText(t.dueAt)}</span></footer></li>`).join('');
+}
+const newTaskId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+$('pilePost').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.currentTarget, input = form.querySelector('input'), title = input.value.trim(); if (!title) return;
+  if (await submitTaskAction(form.querySelector('button'), 'assignTask', { taskId: newTaskId(), title, brief: '', assignees: [], startAt: null, dueAt: null, steps: [] })) input.value = '';
+  input.focus(); // ready for the next one
+};
+// a card handed to a person: straight away if it has a deadline ahead of it, otherwise ask for one first
+let giving = null;
+function give(id, email, button = {}) {
+  const t = [...pile, ...dailyTasks].find(t => t.id === id), p = teamPeople.find(p => p.email === email); if (!t || !p) return;
+  if (t.people.length || t.dueAt > Date.now()) return submitTaskAction(button, 'givePerson', { taskId: id, email });
+  giving = { taskId: id, email };
+  $('dueTitle').textContent = `ให้ ${p.name} ทำ “${t.title}” ส่งเมื่อไหร่`;
+  for (const b of $('dueDlg').querySelectorAll('.quick button')) b.disabled = quickDue(b, Date.now()) <= Date.now();
+  $('dueDlg').querySelector('[role=alert]').textContent = '';
+  $('dueDlg').querySelector('input').value = '';
+  $('dueDlg').showModal();
+}
+async function giveWith(dueAt, button) {
+  const ok = await submitTaskAction(button, 'givePerson', { ...giving, dueAt });
+  if (ok) return $('dueDlg').close();
+  $('dueDlg').querySelector('[role=alert]').textContent = $('taskError').textContent; $('taskError').textContent = '';
+}
+$('dueDlg').querySelector('.quick').onclick = e => { const b = e.target.closest('button'); if (b) giveWith(quickDue(b, Date.now()), b); };
+$('dueDlg').querySelector('form').onsubmit = e => { e.preventDefault(); giveWith(new Date(e.currentTarget.due.value).getTime(), e.submitter || e.currentTarget.querySelector('[type=submit]')); };
+
+function moveCard(id, to, button = {}) {
+  const t = dailyTasks.find(t => t.id === id), move = t && movesFor(colOf(t))[to];
+  if (move) submitTaskAction(button, move[1], { taskId: id, ...move[2] });
+}
+$('taskCols').onclick = e => {
+  const card = e.target.closest('.taskCard'); if (!card) return;
+  if (card.closest('[data-col=pile]')) return openCompose(pile.find(t => t.id === card.dataset.id)); // details, people and deadline in one form
+  const add = e.target.closest('[data-add]');
+  if (add) return give(card.dataset.id, add.dataset.add, add);
+  const act = e.target.closest('[data-to]');
+  if (act) return moveCard(card.dataset.id, act.dataset.to, act);
+  const tick = e.target.closest('[data-step]');
+  if (tick) return submitTaskAction(tick, 'stepTask', { taskId: card.dataset.id, step: +tick.dataset.step, done: tick.getAttribute('aria-checked') !== 'true' });
+  openCard = openCard === card.dataset.id ? null : card.dataset.id;
+  drawBoard();
+  $('task-' + card.dataset.id)?.querySelector('.name').focus();
+};
+// drag a card to the next column (mouse); the buttons do the same on touch and keyboard
+const markCols = (over = null) => { for (const c of $('taskCols').children) {
+  c.classList.toggle('can', !!dragging && c.dataset.col in dragging.moves);
+  c.classList.toggle('over', c === over);
+}
+for (const m of $('mates').querySelectorAll('.mate')) {
+  const can = !!dragging?.task && !on(dragging.task, m.dataset.email) && openCount(m.dataset.email) < MAX_OPEN;
+  m.classList.toggle('can', can); m.classList.toggle('no', !!dragging?.task && !can); m.classList.toggle('over', m === over);
+} };
+const dropMate = e => { const m = e.target.closest?.('.mate'); return m?.classList.contains('can') ? m : null; };
+const dropCol = e => { const c = e.target.closest?.('.col'); return dragging && c && c.dataset.col in dragging.moves ? c : null; };
+$('taskCols').ondragstart = e => {
+  const card = e.target.closest?.('.taskCard'), t = card && [...pile, ...dailyTasks].find(t => t.id === card.dataset.id); if (!t) return;
+  dragging = { id: t.id, moves: movesFor(colOf(t)), task: canGive(t) && t };
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title);
+  card.classList.add('drag'); markCols();
+};
+$('taskCols').ondragover = e => { const c = dropCol(e); if (c) e.preventDefault(); if (dragging) markCols(c); };
+$('taskCols').ondrop = e => { const c = dropCol(e); if (!c) return; e.preventDefault(); moveCard(dragging.id, c.dataset.col); };
+$('mates').ondragover = e => { const m = dropMate(e); if (m) e.preventDefault(); if (dragging) markCols(m); };
+$('mates').ondrop = e => { const m = dropMate(e); if (!m) return; e.preventDefault(); give(dragging.id, m.dataset.email); };
+document.addEventListener('dragend', () => { dragging = null; markCols(); document.querySelector('.taskCard.drag')?.classList.remove('drag'); });
+
+// ---------- monthly report (lead) ----------
+// Worked out here from the tasks the lead already holds. A task belongs to the month and day it is due.
+// ponytail: every task is sent to the lead on each change; move the report to its own endpoint once there are thousands
+const rep = { month: 0, tab: 'people', who: null, status: 'all', sort: 'due', dir: 1, open: null, from: 0, to: 0 };
+const DAY = 864e5;
+const outcome = t => firstSent(t) ? (firstSent(t) <= t.dueAt ? 'ok' : 'late') : Date.now() > t.dueAt ? 'miss' : 'open';
+const OUT = { ok: ['✓', 'ส่งตรงเวลา'], late: ['!', 'ส่งช้า'], miss: ['×', 'เลยกำหนด ยังไม่ส่ง'], open: ['', 'ยังไม่ถึงกำหนด'] };
+const sq = t => `<i class="sq ${outcome(t)}" title="${OUT[outcome(t)][1]}">${OUT[outcome(t)][0]}</i>`;
+const redos = t => t.redo || 0;
+const dayStart = ms => new Date(ms).setHours(0, 0, 0, 0);
+const plusDays = (ms, n) => { const d = new Date(ms); return d.setDate(d.getDate() + n); };
+const monday = ms => plusDays(dayStart(ms), -((new Date(ms).getDay() + 6) % 7));
+const shortDay = ms => new Date(ms).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+const monthBounds = () => { const n = new Date(); return [new Date(n.getFullYear(), n.getMonth() + rep.month, 1).getTime(), new Date(n.getFullYear(), n.getMonth() + rep.month + 1, 1).getTime()]; };
+function weeksOf([a, b]) { const out = []; for (let w = monday(a); w < b; w = plusDays(w, 7)) out.push([w, plusDays(w, 7)]); return out; }
+const dueIn = (list, a, b) => list.filter(t => t.dueAt >= a && t.dueAt < b);
+function stats(list) {
+  const due = list.filter(t => outcome(t) !== 'open'), sent = list.filter(firstSent), reviewed = list.filter(t => redos(t) || rounds(t).some(r => r.ok !== undefined));
+  const steps = due.flatMap(t => (t.steps || []).filter(s => s.doneAt || s.at < Date.now())), timed = sent.filter(t => t.startedAt);
+  return { all: list.length, sent: sent.length, due: due.length, onTime: due.filter(t => outcome(t) === 'ok').length,
+    reviewed: reviewed.length, first: reviewed.filter(t => !redos(t)).length, redo: list.reduce((n, t) => n + redos(t), 0),
+    steps: steps.length, stepsOk: steps.filter(s => s.doneAt <= s.at).length,
+    work: timed.length ? timed.reduce((n, t) => n + firstSent(t) - t.startedAt, 0) / timed.length : null };
+}
+// a share never stands without the counts it came from
+const share = (n, of, unit) => of ? `${Math.round(n / of * 100)}%<small>${n} จาก ${of} ${unit}</small>` : '–<small>ยังไม่มีข้อมูล</small>';
+function figures(s) {
+  return `<dl class="figs"><div><dt>ส่งงานแล้ว</dt><dd>${s.sent}<small>จาก ${s.all} งาน</small></dd></div>
+    <div><dt>ตรงเวลา</dt><dd>${share(s.onTime, s.due, 'งาน')}</dd></div>
+    <div><dt>ผ่านในรอบแรก</dt><dd>${share(s.first, s.reviewed, 'งาน')}</dd></div>
+    <div><dt>ทำตามไทม์ไลน์</dt><dd>${share(s.stepsOk, s.steps, 'ขั้น')}</dd></div>
+    <div><dt>เวลาทำเฉลี่ย</dt><dd>${s.work === null ? '–' : leftText(s.work)}<small>${s.work === null ? 'ยังไม่มีข้อมูล' : 'จากเริ่มถึงส่งครั้งแรก'}</small></dd></div></dl>`;
+}
+const weekLabel = ([a, b], [from, to]) => { const x = new Date(Math.max(a, from)).getDate(), y = new Date(plusDays(Math.min(b, to), -1)).getDate(); return x === y ? `${x}` : `${x}–${y}`; };
+function personRow(p, list, bounds) {
+  const weeks = weeksOf(bounds), s = stats(list), shared = list.filter(t => t.people.length > 1).length, c = CHARS[p.char];
+  return `<section class="pRow"><button class="id" data-who="${esc(p.email)}"><i class="sprite" style="--c:${c?.color || '#8b6f78'}44;${c ? `background-image:url(${ASSETS}/sprites/${p.char}.png)` : ''}"></i><span>${esc(p.name)}<small style="display:block">${s.all} งาน${shared ? ` · ทำร่วมกัน ${shared}` : ''}<br>ถูกส่งกลับ ${s.redo} ครั้ง</small>${rep.who ? '' : '<u>ดูรายละเอียด</u>'}</span></button>
+    ${figures(s)}<div class="weeks" style="--n:${weeks.length}">${weeks.map(w => `<div><small>${weekLabel(w, bounds)}</small><span>${
+      dueIn(list, ...w).sort((a, b) => a.dueAt - b.dueAt).map(t => `<button class="sq ${outcome(t)}" data-goto="${esc(t.id)}" title="${esc(t.title)} · ${OUT[outcome(t)][1]}" aria-label="${esc(t.title)} ${OUT[outcome(t)][1]}">${OUT[outcome(t)][0]}</button>`).join('')}</span></div>`).join('')}</div></section>`;
+}
+const SORTS = { title: ['งาน', t => t.title], who: ['คนทำ', who], due: ['กำหนดส่ง', t => t.dueAt], sent: ['ส่งครั้งแรก', t => firstSent(t) ? firstSent(t) - t.dueAt : 1e15], redo: ['ส่งกลับ', redos], state: ['สถานะ', t => COLS.findIndex(c => c[0] === colOf(t))] };
+function taskTable(list) {
+  if (!list.length) return '<p class="none">ไม่มีงานในช่วงนี้</p>';
+  const key = SORTS[rep.sort][1];
+  const rows = [...list].sort((a, b) => { const x = key(a), y = key(b); return rep.dir * (typeof x === 'string' ? x.localeCompare(y, 'th') : x - y) || a.dueAt - b.dueAt; });
+  return `<div class="rt"><table><thead><tr>${Object.entries(SORTS).map(([k, [label]]) => `<th aria-sort="${rep.sort === k ? (rep.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button data-sort="${k}">${label}${rep.sort === k ? (rep.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead><tbody>${rows.map(t => {
+    const f = firstSent(t), open = rep.open === t.id, late = f > t.dueAt;
+    return `<tr data-task="${esc(t.id)}"><td><button aria-expanded="${open}">${sq(t)}<span>${esc(t.title)}</span></button></td><td>${faces(t)}</td>
+      <td class="n">${shortDay(t.dueAt)}<small>${taskTime.format(t.dueAt)}</small></td>
+      <td class="n">${f ? `${shortDay(f)} ${taskTime.format(f)}<small class="${late ? 'bad' : ''}">${late ? 'ช้า ' : 'ก่อนกำหนด '}${leftText(f - t.dueAt)}</small>` : outcome(t) === 'miss' ? `<span class="bad">เลยมา ${leftText(Date.now() - t.dueAt)}</span>` : '–'}</td>
+      <td class="n">${redos(t) ? redos(t) + ' ครั้ง' : '–'}</td><td class="n">${COLS.find(c => c[0] === colOf(t))[1]}</td></tr>${open ? `<tr class="more"><td colspan="6"><div><section><h4>ไทม์ไลน์</h4>${timelineHTML(t)}</section><section>
+        ${t.brief ? `<h4>รายละเอียด</h4><p style="white-space:pre-wrap">${esc(t.brief)}</p>` : ''}<h4>คนทำ</h4><p>${esc(who(t))}</p>
+        <h4>ประวัติการส่ง</h4>${rounds(t).length ? `<ol>${rounds(t).map(r => `<li>ส่ง ${taskStamp(r.at)}${r.by && t.people.length > 1 ? ' โดย ' + esc(r.by) : ''}<br>${r.ok === undefined ? 'รอตรวจ' : (r.ok ? 'ผ่าน ' : 'ส่งกลับให้แก้ ') + taskStamp(r.reviewedAt)}</li>`).join('')}</ol>` : '<p>ยังไม่ส่ง</p>'}</section></div></td></tr>` : ''}`;
+  }).join('')}</tbody></table></div>`;
+}
+function calendar(list, bounds) {
+  const [a, b] = bounds, picked = (x, y) => rep.from === x && rep.to === y;
+  const item = t => `<div class="it">${sq(t)}<span>${esc(t.title)}</span></div>`;
+  return `<div class="cal">${['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา', 'ทั้งสัปดาห์'].map(d => `<b>${d}</b>`).join('')}${weeksOf(bounds).map(([w, end]) => {
+    const s = stats(dueIn(list, w, end));
+    return [0, 1, 2, 3, 4, 5, 6].map(i => { const d = plusDays(w, i), next = plusDays(d, 1), day = dueIn(list, d, next);
+      return `<button class="${d < a || d >= b ? 'out' : ''} ${d === dayStart(Date.now()) ? 'today' : ''}" data-from="${d}" data-to="${next}" aria-pressed="${picked(d, next)}" aria-label="${shortDay(d)} ${day.length} งาน"><span class="d">${new Date(d).getDate()}</span><div class="items">${day.slice(0, 3).map(item).join('')}</div>${day.length > 3 ? `<span>อีก ${day.length - 3}</span>` : ''}</button>`; }).join('') +
+      `<button class="wk" data-from="${w}" data-to="${end}" aria-pressed="${picked(w, end)}"><b>${s.all ? `${s.onTime}/${s.due}` : '–'}</b><small>${s.all ? 'ตรงเวลา' : 'ไม่มีงาน'}</small></button>`;
+  }).join('')}</div>`;
+}
+function drawReport() {
+  const bounds = monthBounds(), people = new Map(teamPeople.filter(p => !p.lead && p.status === 'approved').map(p => [p.email, p]));
+  for (const t of dailyTasks) for (const p of t.people) if (!people.has(p.email)) people.set(p.email, p); // left the team, but their work is still on record
+  if (rep.who && !people.has(rep.who)) rep.who = null;
+  const mine = email => t => t.people.some(p => p.email === email), all = rep.who ? dailyTasks.filter(mine(rep.who)) : dailyTasks, list = dueIn(all, ...bounds);
+  $('repMonth').querySelector('b').textContent = new Date(bounds[0]).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+  $('repTabs').innerHTML = [['people', 'ตามคน'], ['tasks', 'ตามงาน'], ['cal', 'ตามวัน']].map(([k, label]) => `<button data-tab="${k}" aria-pressed="${rep.tab === k}">${label}</button>`).join('') +
+    `<div id="repWho"><button data-who="" aria-pressed="${!rep.who}">ทุกคน</button>${[...people].map(([email, p]) => `<button data-who="${esc(email)}" aria-pressed="${rep.who === email}" aria-label="${esc(p.name)}" title="${esc(p.name)}">${face(p.char, p.name)}</button>`).join('')}</div>`;
+  const s = stats(list), one = people.get(rep.who);
+  const sum = `<div class="repSum"><p><b>${one ? esc(one.name) : 'ทั้งทีม'}</b> ${s.all} งาน · ส่งแล้ว ${s.sent} · ตรงเวลา ${s.onTime} จาก ${s.due} · ผ่านรอบแรก ${s.first} จาก ${s.reviewed} · ส่งกลับ ${s.redo} ครั้ง</p>
+    <div class="key">${Object.entries(OUT).map(([k, [g, label]]) => `<span><i class="sq ${k}">${g}</i>${label}</span>`).join('')}</div></div>`;
+  let body;
+  if (rep.tab === 'people') body = (one ? [one] : [...people.values()]).map(p => personRow({ ...p }, list.filter(mine(p.email)), bounds)).join('') + (one ? `<h3>งานทั้งหมดของ${esc(one.name)}</h3>${taskTable(list)}` : '');
+  else if (rep.tab === 'tasks') {
+    const tests = { all: ['ทั้งหมด', () => true], ok: ['ตรงเวลา', t => outcome(t) === 'ok'], late: ['ส่งช้า', t => outcome(t) === 'late'], wait: ['ยังไม่ส่ง', t => !firstSent(t)], review: ['รอตรวจ', t => colOf(t) === 'review'], redo: ['เคยส่งกลับ', redos] };
+    body = `<div class="chips">${Object.entries(tests).map(([k, [label, f]]) => `<button class="px" data-status="${k}" aria-pressed="${rep.status === k}">${label} ${list.filter(f).length}</button>`).join('')}</div>${taskTable(list.filter(tests[rep.status][1]))}`;
+  } else {
+    if (rep.from < monday(bounds[0]) || rep.from >= bounds[1]) { rep.from = monday(rep.month ? bounds[0] : Date.now()); rep.to = plusDays(rep.from, 7); }
+    const last = plusDays(rep.to, -1), label = last === rep.from ? taskDay.format(rep.from) : `${shortDay(rep.from)} – ${shortDay(last)}`;
+    body = calendar(all, bounds) + `<h3>${label}</h3>${taskTable(dueIn(all, rep.from, rep.to))}`;
+  }
+  $('repPage').innerHTML = sum + body;
+}
+$('reportBtn').onclick = () => { rep.month = 0; rep.who = rep.open = null; refreshTeam(); drawReport(); $('reportDlg').showModal(); };
+$('reportDlg').onclick = e => {
+  const b = e.target.closest('[data-month],[data-tab],[data-who],[data-goto],[data-sort],[data-status],[data-from],[data-task]'); if (!b) return;
+  const d = b.dataset, was = Object.keys(d).map(k => `[data-${k}="${CSS.escape(d[k])}"]`).join('');
+  let top = true;
+  if (d.month) rep.month += +d.month;
+  else if (d.tab) rep.tab = d.tab;
+  else if ('who' in d) rep.who = d.who || null;
+  else if (d.goto) { rep.tab = 'tasks'; rep.status = 'all'; rep.open = d.goto; }
+  else {
+    top = false;
+    if (d.sort) { rep.dir = rep.sort === d.sort ? -rep.dir : 1; rep.sort = d.sort; }
+    else if (d.status) rep.status = d.status;
+    else if (d.from) { rep.from = +d.from; rep.to = +d.to; }
+    else rep.open = rep.open === d.task ? null : d.task;
+  }
+  drawReport();
+  if (top) $('repPage').scrollTop = 0;
+  if (d.from) $('repPage').querySelector('h3').scrollIntoView({ block: 'center' }); // the picked day's or week's list
+  const now = $('reportDlg').querySelector(d.goto ? `[data-task="${d.goto}"]` : was); // the page was redrawn: keep the keyboard where it was
+  (now?.matches('tr') ? now.querySelector('button') : now)?.focus({ preventScroll: !d.goto });
+};
+
+// ---------- post-its: a member's open tasks stay on the screen until handed in; drag them anywhere ----------
+let topNote = 1, noteDropped = -1e3;
+const noteSpot = id => { try { return JSON.parse(localStorage.getItem('postit:' + id)); } catch { return null; } };
+function placeNote(el) { // the spot is kept as a share of the free space, so it survives resizing
+  const w = innerWidth - el.offsetWidth, h = innerHeight - el.offsetHeight, i = [...$('postits').children].indexOf(el);
+  const [x, y] = noteSpot(el.dataset.id) || [(w - 14) / w, (76 + i * 172) / h];
+  el.style.left = clamp(x, 0, 1) * w + 'px'; el.style.top = clamp(y, 0, 1) * h + 'px';
+}
+function drawPostits(arrived) {
+  const box = $('postits'), open = account.lead ? [] : dailyTasks.filter(t => !t.doneAt);
+  box.hidden = !me || !open.length;
+  for (const el of [...box.children]) if (!open.some(t => t.id === el.dataset.id)) el.remove();
+  for (const t of dailyTasks) if (t.approvedAt) localStorage.removeItem('postit:' + t.id);
+  for (const t of open) {
+    let el = [...box.children].find(n => n.dataset.id === t.id);
+    if (!el) {
+      el = document.createElement('article'); el.className = 'postit'; el.dataset.id = t.id;
+      el.style.setProperty('--paper', ['#ffe57a', '#ffc2cf', '#bfe8c8', '#bcdcf5'][parseInt(t.id[0], 16) % 4]);
+      box.append(el);
+    }
+    const steps = t.steps || [], i = steps.findIndex(s => !s.doneAt), next = steps[i];
+    el.innerHTML = `<button class="name" data-open>${esc(t.title)}</button>
+      ${!t.startedAt ? `<b class="new">${t.redo ? 'แก้งาน' : 'งานใหม่'}</b>` : ''}
+      ${t.people.length > 1 ? faces(t) : ''}
+      ${t.startedAt && next ? `<button class="step" data-step="${i}" aria-label="เสร็จขั้น ${esc(next.text)}"><i></i><span>${dueText(next.at)} ${esc(next.text)}</span></button>` : ''}
+      <footer>${dueHTML(t)}<button class="px go" data-act="${t.startedAt ? 'finishTask' : 'startTask'}">${t.startedAt ? 'ส่งงาน' : 'เริ่มงาน'}</button></footer>`;
+    if (!box.hidden) placeNote(el);
+    if (arrived === t.id && me) {
+      el.classList.add('arrive'); el.style.zIndex = ++topNote;
+      if (chimeContext?.state === 'running') playInviteChime();
+      systemNote('📌 งานใหม่: ' + t.title, 'ส่ง ' + dueText(t.dueAt), t.id);
+    }
+  }
+}
+addEventListener('resize', () => { for (const el of $('postits').children) placeNote(el); });
+$('postits').onclick = e => {
+  const el = e.target.closest('.postit'), b = e.target.closest('button');
+  if (!b || performance.now() - noteDropped < 300) return; // letting go of a dragged note is not a press on its button
+  if ('open' in b.dataset) return openTasks(el.dataset.id);
+  const [type, more] = b.dataset.act ? [b.dataset.act, {}] : ['stepTask', { step: +b.dataset.step, done: true }];
+  submitTaskAction(b, type, { taskId: el.dataset.id, ...more }).then(ok => { if (!ok) toast($('taskError').textContent, '#e0533d'); });
+};
+$('postits').onpointerdown = e => {
+  const el = e.target.closest('.postit'); if (!el || e.button) return;
+  if (window.Notification?.permission === 'default') Notification.requestPermission(); // for new tasks while in another tab
+  el.style.zIndex = ++topNote;
+  const x0 = e.clientX, y0 = e.clientY, dx = x0 - el.offsetLeft, dy = y0 - el.offsetTop;
+  let moved = false;
+  const move = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return; // still a tap
+    moved = true; el.classList.add('held');
+    el.style.left = clamp(ev.clientX - dx, 0, innerWidth - el.offsetWidth) + 'px';
+    el.style.top = clamp(ev.clientY - dy, 0, innerHeight - el.offsetHeight) + 'px';
+  };
+  const up = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) removeEventListener(n, f);
+    el.classList.remove('held');
+    if (!moved) return;
+    localStorage.setItem('postit:' + el.dataset.id, JSON.stringify([el.offsetLeft / (innerWidth - el.offsetWidth), el.offsetTop / (innerHeight - el.offsetHeight)]));
+    noteDropped = performance.now();
+  };
+  for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) addEventListener(n, f);
+};
+
+// ---------- new task ----------
+function drawWho() {
+  const picked = new FormData($('taskForm')).getAll('assignee'), people = teamPeople.filter(p => !p.lead && p.status === 'approved');
+  $('whoPick').innerHTML = people.map((p, i) => {
+    const n = openCount(p.email), full = n >= MAX_OPEN;
+    return `<label><input type="checkbox" name="assignee" value="${esc(p.email)}" ${full ? 'disabled' : picked.includes(p.email) ? 'checked' : ''}>${
+      face(p.char, p.name)}<span>${esc(p.name)}<small>${full ? `งานเต็ม ${n}/${MAX_OPEN}` : n ? `มีงานอยู่ ${n}/${MAX_OPEN}` : 'ว่าง'}</small></span></label>`;
+  }).join('') || '<small>ยังไม่มีสมาชิกที่อนุมัติแล้ว</small>';
+}
+const quickDue = (b, start) => {
+  if ('none' in b.dataset) return NaN;
+  if (b.dataset.hours) return start + b.dataset.hours * 36e5;
+  const d = new Date(start); d.setDate(d.getDate() + +b.dataset.day); return d.setHours(18, 0, 0, 0);
+};
+const stepRows = () => [...$('tlEdit').querySelectorAll('.step')];
+function addStep() {
+  const li = document.createElement('li'); li.className = 'step';
+  li.innerHTML = '<i class="node"></i><input type="datetime-local" class="at" aria-label="เวลาที่ขั้นนี้ต้องเสร็จ"><span class="do"><input class="txt" maxlength="80" placeholder="ทำอะไรให้เสร็จ" aria-label="สิ่งที่ต้องเสร็จ"><button type="button" aria-label="ลบขั้นนี้">×</button></span>';
+  $('tlEdit').lastElementChild.before(li);
+  drawDue();
+  return li;
+}
+$('addStep').onclick = () => addStep().querySelector('.txt').focus();
+$('tlEdit').onclick = e => { if (e.target.closest('.do button')) { e.target.closest('li').remove(); drawDue(); } };
+$('tlEdit').addEventListener('input', e => { if (e.target.matches('.at')) e.target.dataset.mine = 1; });
+function drawDue() {
+  const f = $('taskForm').elements, start = new Date(f.startAt.value).getTime(), some = $('whoPick').querySelector(':checked');
+  $('tlEdit').classList.toggle('nodue', !f.dueAt.value);
+  $('taskForm').querySelector('[type=submit]').textContent = some ? 'มอบหมายงาน' : editing ? 'บันทึก' : 'ใส่กองงาน';
+  for (const b of $('dueQuick').children) {
+    const due = quickDue(b, start);
+    if ('none' in b.dataset) { b.setAttribute('aria-pressed', !f.dueAt.value); continue; }
+    b.disabled = !(due > start); // "today 18:00" once it is past six
+    b.setAttribute('aria-pressed', due === new Date(f.dueAt.value).getTime());
+  }
+  // steps are spread evenly up to the deadline until their time is set by hand
+  const end = new Date(f.dueAt.value).getTime(), rows = stepRows(), grid = end - start >= 36e5 ? 3e5 : 6e4;
+  if (end > start) rows.forEach((row, i) => { const at = row.querySelector('.at');
+    if (!at.dataset.mine) at.value = localMinute(Math.round((start + (end - start) * (i + 1) / (rows.length + 1)) / grid) * grid); });
+  $('addStep').hidden = rows.length >= 8;
+}
+$('dueQuick').onclick = e => {
+  const b = e.target.closest('button'), f = $('taskForm').elements; if (!b) return;
+  f.dueAt.value = 'none' in b.dataset ? '' : localMinute(quickDue(b, new Date(f.startAt.value).getTime())); drawDue();
+};
+$('taskForm').oninput = drawDue;
+let editing = null; // the pile task open in the form
+function openCompose(t = null) {
+  const f = $('taskForm').elements;
+  if (t || editing || !f.title.value.trim()) { // a half-written new task is kept as it was
+    const start = Math.max(Date.now(), t?.startAt || 0);
+    f.title.value = t?.title || ''; f.brief.value = t?.brief || '';
+    f.startAt.value = localMinute(start); f.dueAt.value = t?.dueAt ? localMinute(t.dueAt) : '';
+    for (const i of $('whoPick').querySelectorAll('input')) i.checked = false;
+    stepRows().forEach(r => r.remove());
+    for (const s of t?.steps || []) {
+      const row = addStep(), at = row.querySelector('.at'); row.querySelector('.txt').value = s.text;
+      if (s.at > start) { at.value = localMinute(s.at); at.dataset.mine = 1; }
+    }
+  }
+  editing = t?.id || null;
+  $('dropTask').hidden = !editing; $('dropTask').textContent = 'ลบงานนี้';
+  $('composeError').textContent = '';
+  drawWho(); drawDue();
+  $('composeDlg').showModal(); f.title.focus();
+}
+$('composeBtn').onclick = () => openCompose();
+$('dropTask').onclick = async e => {
+  const b = e.currentTarget;
+  if (b.textContent !== 'กดอีกครั้งเพื่อลบ') { b.textContent = 'กดอีกครั้งเพื่อลบ'; return; }
+  if (await submitTaskAction(b, 'dropTask', { taskId: editing })) { $('composeDlg').close(); openCompose.reset(); }
+  else { $('composeError').textContent = $('taskError').textContent; $('taskError').textContent = ''; }
+};
+openCompose.reset = () => { $('taskForm').elements.title.value = ''; editing = taskDraft = null; }; // the next one starts empty
 function localMinute(ms) {
   const d = new Date(ms);
   return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 function openTasks(focusId) {
   $('taskError').textContent = '';
-  if (account.lead) {
-    const f = $('taskForm').elements;
-    if (!f.startAt.value) f.startAt.value = localMinute(Date.now());
-    if (!f.dueAt.value) f.dueAt.value = localMinute(Date.now() + 3600000);
-  }
-  $('tasksDlg').showModal();
-  if (focusId) $('task-' + focusId)?.focus();
+  openCard = focusId || null;
+  drawBoard();
+  if (!$('tasksDlg').open) $('tasksDlg').showModal();
+  if (focusId) $('task-' + focusId)?.querySelector('.name').focus();
 }
 $('tasksBtn').onclick = () => openTasks();
-$('taskEmote').onclick = () => openTasks(bubbleTaskId);
+$('boardBtn').onclick = () => openTasks();
+$('reviewBtn').onclick = () => openTasks(dailyTasks.filter(t => colOf(t) === 'review').sort((a, b) => a.doneAt - b.doneAt)[0]?.id); // longest waiting first
 async function submitTaskAction(button, type, payload) {
   if (button.disabled) return false;
   button.disabled = true;
@@ -1004,31 +1613,31 @@ async function submitTaskAction(button, type, payload) {
 $('taskForm').onsubmit = async e => {
   e.preventDefault();
   const form = e.currentTarget, f = form.elements;
-  const payload = { title: f.title.value.trim(), brief: f.brief.value.trim(), assignee: f.assignee.value,
-    startAt: new Date(f.startAt.value).getTime(), dueAt: new Date(f.dueAt.value).getTime() };
-  if (!payload.title || !(payload.dueAt > payload.startAt)) {
-    $('taskError').textContent = !payload.title ? 'กรุณาใส่ชื่องาน' : 'กำหนดส่งต้องอยู่หลังเวลาเริ่ม'; return;
+  $('composeError').textContent = '';
+  const payload = { title: f.title.value.trim(), brief: f.brief.value.trim(), assignees: new FormData(form).getAll('assignee'),
+    startAt: f.dueAt.value ? new Date(f.startAt.value).getTime() : null, dueAt: f.dueAt.value ? new Date(f.dueAt.value).getTime() : null,
+    steps: stepRows().map(r => ({ text: r.querySelector('.txt').value.trim(), at: new Date(r.querySelector('.at').value).getTime() })).filter(s => s.text) };
+  if (window.Notification?.permission === 'default') Notification.requestPermission(); // for "due soon" while the lead is in another tab
+  const wrong = !payload.title ? 'กรุณาใส่ชื่องาน' : !payload.dueAt ? payload.assignees.length && 'เลือกกำหนดส่งก่อนมอบหมาย' : payload.dueAt <= payload.startAt && 'กำหนดส่งต้องอยู่หลังเวลาเริ่ม';
+  if (wrong) {
+    $('composeError').textContent = wrong; return;
   }
   const key = JSON.stringify(payload);
   if (taskDraft?.key !== key) {
-    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+    const id = editing || newTaskId();
     taskDraft = { key, id };
   }
-  if (await submitTaskAction(form.querySelector('button'), 'assignTask', { ...payload, taskId: taskDraft.id })) {
-    taskDraft = null;
-    f.title.value = ''; f.brief.value = '';
-    $('taskComposer').open = false;
-    toast('มอบหมายงานแล้ว', '#2bb3a3');
-  }
+  if (await submitTaskAction(form.querySelector('[type=submit]'), 'assignTask', { ...payload, taskId: taskDraft.id })) {
+    openCompose.reset();
+    $('composeDlg').close(); // the new card dropping onto the board is the confirmation
+  } else { $('composeError').textContent = $('taskError').textContent; $('taskError').textContent = ''; }
 };
-$('taskList').onclick = e => {
-  const done = e.target.closest('button[data-finish]');
-  if (done) return submitTaskAction(done, 'finishTask', { taskId: done.dataset.finish });
-  const button = e.target.closest('button[data-start]');
-  if (button) submitTaskAction(button, 'startTask', { taskId: button.dataset.start });
-};
-
 // ---------- meetings ----------
+
+const TASK_BOARD = FURNITURE.find(f => f.name === 'quest_board' && f.y > CORRIDOR_ROW * TILE);
+const pin = (id, x, y) => { const s = $(id).style; s.left = (x - view.x) / VW * 100 + '%'; s.top = (y - view.y) / VH * 100 + '%'; }; // world spot -> screen
+const view = { x: 0, y: 0 };
+const LEAD_DESK = FURNITURE.find(f => f.name === 'lead_desk');
 const MEETING_ROOM = ROOMS.find(r => r.name === 'meeting');
 const seatAt = i => { const [x, y] = MEETING_ROOM.seats[i]; return { x: x + MEETING_ROOM.tx * TILE, y: y + MEETING_ROOM.ty * TILE }; };
 const involved = m => me && (me.char === m.organizer || m.attendees.includes(me.char));
@@ -1036,7 +1645,29 @@ const fmt = t => new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minu
 const dur = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s < 60 ? `${s} วิ` : `${Math.ceil(s / 60)} นาที`; };
 const names = chars => chars.map(c => CHARS[c].name).join(', ');
 
-function toast(text, color, action) {
+function systemNote(title, body, id) { // only when they are in another tab
+  if (document.hidden && window.Notification?.permission === 'granted') try {
+    new Notification(title, { body, tag: id }).onclick = () => { focus(); openTasks(id); };
+  } catch {} // Android Chrome only allows this from a service worker; what is on the page is still there
+}
+function dueSoon(id) {
+  const t = dailyTasks.find(t => t.id === id); if (!t) return;
+  const left = t.dueAt - Date.now(), steps = t.steps || [];
+  const head = left > 0 ? `${who(t)} เหลือ ${leftText(left)}` : `${who(t)} เลยกำหนดแล้ว ${leftText(left)}`;
+  const body = `"${t.title}" · ${!t.startedAt ? 'ยังไม่ได้เริ่ม' : steps.length ? `เสร็จ ${steps.filter(s => s.doneAt).length}/${steps.length} ขั้น` : 'กำลังทำ'}`;
+  toast(`⏰ ${head} ${body}`, left > 0 ? '#e0a800' : '#e0533d', ['ไปเช็ก', () => openTasks(id)], id);
+  if (chimeContext?.state === 'running') playInviteChime();
+  systemNote('⏰ ' + head, body, id);
+}
+// an open dialog covers the page, so toasts move into it while it is open
+const toastHome = $('toasts').parentNode;
+function placeToasts() {
+  const host = [...document.querySelectorAll('dialog[open]')].at(-1) || toastHome;
+  if ($('toasts').parentNode !== host) host.append($('toasts'));
+}
+document.addEventListener('close', placeToasts, true);
+// taskId: stays until it is answered or the task is handed in
+function toast(text, color, action, taskId) {
   const el = document.createElement('div');
   el.className = 'toast'; el.style.setProperty('--c', color); el.textContent = text;
   if (action) {
@@ -1045,8 +1676,13 @@ function toast(text, color, action) {
     b.onclick = () => { action[1](); el.remove(); };
     el.append(b);
   }
+  placeToasts();
   $('toasts').prepend(el);
-  setTimeout(() => el.remove(), action ? 30000 : 8000);
+  if (taskId) {
+    el.dataset.task = taskId;
+    const p = document.createElement('p'); p.textContent = text; el.firstChild.replaceWith(p);
+    const x = document.createElement('button'); x.className = 'ghost'; x.textContent = 'รับทราบ'; x.onclick = () => el.remove(); el.append(x);
+  } else setTimeout(() => el.remove(), action ? 30000 : 8000);
 }
 function playInviteChime() {
   const start = chimeContext.currentTime;
@@ -1204,10 +1840,7 @@ function frame(now) {
 
   const camX = Math.round(clamp(me.x - VW / 2, 0, world.width - VW));
   const camY = Math.round(clamp(me.y - 32 - VH / 2, 0, world.height - VH));
-  if (!$('taskEmote').hidden) {
-    $('taskEmote').style.left = ((me.x - camX) / VW * 100) + '%';
-    $('taskEmote').style.top = (Math.max(20, me.y - FH - 10 - camY) / VH * 100) + '%';
-  }
+  view.x = camX; view.y = camY;
   g.setTransform(K, 0, 0, K, -camX * K, -camY * K);
   const drawFurniture = f => g.drawImage(f.img, Math.round(f.x - f.img.width / 2), f.y - f.img.height);
   g.drawImage(world, 0, 0);
@@ -1215,8 +1848,11 @@ function frame(now) {
   FURNITURE.filter(f => f.layer === 'floor').forEach(drawFurniture);
 
   const myRoom = roomAt(me);
-  if (account.lead) $('taskWidgets').hidden = myRoom?.name !== 'lead'; // the team board lives in the Lead Room
-  syncScreen(myRoom);
+  for (const [id, item, room, show] of [['boardBtn', TASK_BOARD, 'assign', true], ['reportBtn', LEAD_DESK, 'lead', account.lead]]) {
+    $(id).hidden = !show || myRoom?.name !== room; // a button pinned above a piece of furniture
+    if (!$(id).hidden) pin(id, item.x, item.y - item.img.height - 6);
+  }
+  if (!$('reviewBtn').hidden) pin('reviewBtn', me.x, me.y - FH - 5);
   const noting = !!(meeting?.live && myRoom?.private);
   if ($('notesPanel').hidden === noting) { $('notesPanel').hidden = !noting; if (noting) $('notesTopic').textContent = meeting.topic; }
   const track = mic?.getAudioTracks()[0]; // outside the meeting room nothing leaves this device
@@ -1251,7 +1887,7 @@ function frame(now) {
     g.fillStyle = '#fff'; g.fillText(label, x, y - FH + 8);
     if (audible.includes(p)) { g.fillStyle = '#3ddc84'; g.fillRect(x - w / 2 - 6, y - FH + 4, 4, 4); }
     if (meeting && !meeting.live && meeting.attendees.includes(p.char)) { g.font = '9px system-ui'; g.fillText('📅', x, y - FH - 2); }
-    if (p.busyUntil > Date.now()) drawBusy(p, x, y - FH - 2);
+    if (p.doing?.length) drawDoing(p.doing, x, y - FH - 2);
   }
 
   const chips = audible.map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('');
