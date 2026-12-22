@@ -1029,8 +1029,7 @@ $('picks').onclick = async e => {
   joining = true;
   const char = b.dataset.char;
   $('lobbyMsg').textContent = 'กำลังขอใช้ไมโครโฟน…';
-  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch { mic = null; }
+  mic = await askMic();
   const res = await send('join', { char }).catch(() => null);
   joining = false;
   if (!res?.ok) {
@@ -1048,7 +1047,7 @@ $('picks').onclick = async e => {
   updateTasks([...dailyTasks, ...pile]);
   drawMail();
   refreshTeam();
-  $('mic').hidden = !mic;
+  drawMicBtn();
   if (!mic) toast(window.isSecureContext ? '🔇 ไม่ได้อนุญาตไมโครโฟน: ฟังได้อย่างเดียว' : '🔇 ไมค์ใช้ได้เฉพาะลิงก์ https: ตอนนี้ฟังได้อย่างเดียว', '#e0a800');
   for (const id of others.keys()) call(id); // the newcomer dials everyone already here
   if (meeting && involved(meeting)) onMeeting({ meeting, event: meeting.live ? 'start' : 'invite' });
@@ -1180,11 +1179,22 @@ $('screenView').querySelector('header').onpointerdown = e => {
 };
 $('screenFull').onclick = () => { const v = $('screenVideo'); v.requestFullscreen ? v.requestFullscreen() : v.webkitEnterFullscreen?.(); };
 let micWanted = true; // the 🎙️ button; the mic only actually sends inside the meeting room (see frame)
-$('mic').onclick = () => {
-  micWanted = !micWanted;
-  $('mic').firstChild.src = `../assets/ui/icons/${micWanted ? 'mic' : 'mic-off'}.png`;
-  $('mic').lastChild.textContent = micWanted ? 'ไมค์เปิด' : 'ปิดไมค์';
-  $('mic').style.background = micWanted ? '' : '#d8c8bc';
+const askMic = () => navigator.mediaDevices?.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => null) ?? null;
+function drawMicBtn() {
+  const on = !!mic && micWanted;
+  $('mic').firstChild.src = `../assets/ui/icons/${on ? 'mic' : 'mic-off'}.png`;
+  $('mic').lastChild.textContent = on ? 'ไมค์เปิด' : 'ไมค์ปิด';
+  $('mic').setAttribute('aria-pressed', on);
+  $('mic').style.background = on ? '' : '#d8c8bc';
+}
+$('mic').onclick = async () => {
+  if (mic) micWanted = !micWanted;
+  else { // not allowed when they came in: ask again, then speak on the links that are already open
+    $('mic').disabled = true; mic = await askMic(); $('mic').disabled = false;
+    if (mic) { micWanted = true; mic.getAudioTracks()[0].enabled = false; for (const { pc } of peers.values()) pc.getTransceivers()[0]?.sender.replaceTrack(mic.getAudioTracks()[0]).catch(() => {}); } // the frame loop opens it inside the meeting room
+    else toast(window.isSecureContext ? '🔇 เปิดไมค์ไม่ได้: กดไอคอนหน้าลิงก์เว็บด้านบน อนุญาตไมโครโฟน แล้วกดปุ่มไมค์อีกครั้ง' : '🔇 ไมค์ใช้ได้เฉพาะลิงก์ https', '#e0a800');
+  }
+  drawMicBtn();
 };
 
 // everyone sees whose mic is on and who is talking. Each browser listens to its own mic and tells the others
@@ -2086,6 +2096,7 @@ function frame(now) {
     if (!$(id).hidden) pin(id, item.x, item.y - item.img.height - 6);
   }
   pin('heads', me.x, me.y - FH - 5 - (me.doing?.length ? 11 : 0)); // above the task title, if there is one
+  syncScreen(myRoom);
   const noting = !!(meeting?.live && myRoom?.private);
   if ($('notesPanel').hidden === noting) { $('notesPanel').hidden = !noting; if (noting) $('notesTopic').textContent = meeting.topic; }
   const track = mic?.getAudioTracks()[0]; // outside the meeting room nothing leaves this device

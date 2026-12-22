@@ -1,7 +1,7 @@
 // Two-task limit, timeline steps and the "due soon" alert, against a throwaway copy of the server. Run: node tools/check-tasks.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -130,6 +130,11 @@ try {
   assert.deepEqual(thread.msgs.map(m => [m.text, m.mine]), [['ติดปัญหาอยู่', false], ['เล่ามาเลย', true]]);
   assert.ok(thread.theirs >= thread.msgs[1].at, 'the lead sees it was read');
   assert.ok(!JSON.stringify(letters(member)).includes('@'), 'no emails for members');
+
+  // the page: a function nobody calls means a feature was cut off by accident (it happened to screen sharing)
+  const page = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  const orphans = [...page.matchAll(/^(?:async )?function (\w+)/gm)].map(m => m[1]).filter(f => page.match(new RegExp(`\\b${f}\\b`, 'g')).length < 2);
+  assert.deepEqual(orphans, []);
 
   // meetings: who was asked, who came and for how long; the lead's eyes only
   const meetings = async role => (await fetch(`${base}/meetings?testPlayer=${role}`)).json();
