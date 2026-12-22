@@ -10,3 +10,4 @@ server/.local-test/
 .DS_Store
 server/notes.json*
 server/meetings.json*
+server/mail.json*

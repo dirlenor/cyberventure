@@ -130,6 +130,23 @@ const NOTES_FILE = here('notes.json'), HISTORY_FILE = here('meetings.json');
 let notes = fs.existsSync(NOTES_FILE) ? JSON.parse(fs.readFileSync(NOTES_FILE, 'utf8')) : {};
 let history = fs.existsSync(HISTORY_FILE) ? JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8')) : [];
 function writeAtomic(file, data) { fs.writeFileSync(file + '.tmp', JSON.stringify(data), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); }
+// private letters between the lead and one member: { member email: { msgs: [{ at, lead, text }], seen: { lead, member } } }
+const MAIL_FILE = here('mail.json');
+let mail = fs.existsSync(MAIL_FILE) ? JSON.parse(fs.readFileSync(MAIL_FILE, 'utf8')) : {};
+function threadFor(u, email) { // as one side sees it; ponytail: the newest 200 letters, add "load older" if a thread ever outgrows that
+  const t = mail[email] || { msgs: [], seen: {} }, side = u.lead ? 'lead' : 'member', other = u.lead ? 'member' : 'lead';
+  const boss = !u.lead && Object.values(users()).find(x => x.lead);
+  return { with: u.lead ? email : '', ...(boss && { name: boss.displayName || boss.name, char: boss.char }),
+    msgs: t.msgs.slice(-200).map(m => ({ at: m.at, text: m.text, mine: m.lead === !!u.lead })), seen: t.seen[side] || 0, theirs: t.seen[other] || 0 };
+}
+const mailFor = u => (u.lead ? Object.keys(mail) : [u.email]).map(email => threadFor(u, email));
+function saveMail(email, thread, from) { // from: who just wrote, if anyone; goes only to that member and the lead
+  const next = { ...mail, [email]: thread };
+  try { writeAtomic(MAIL_FILE, next); } catch (err) { console.error('Saving mail failed:', err.message); return [503, 'ส่งไม่สำเร็จ กรุณาลองอีกครั้ง']; }
+  mail = next;
+  for (const c of clients.values()) if (c.user.lead || c.user.email === email)
+    push(c, { type: 'mail', thread: threadFor(c.user, email), fresh: !!from && !!from.lead !== !!c.user.lead });
+}
 const taskFile = here('tasks.json');
 let tasks = fs.existsSync(taskFile) ? JSON.parse(fs.readFileSync(taskFile, 'utf8')) : [];
 // a task belongs to one or more people, who share it: any of them can start it, tick steps and hand it in
@@ -346,6 +363,19 @@ const handlers = {
     Object.assign(c.player, { x, y, dir: String(dir), moving: !!moving });
     broadcast({ type: 'move', id, x, y, dir: c.player.dir, moving: c.player.moving }, id);
   },
+  // a member always writes to the lead; the lead picks the member
+  sendMail(id, c, { to, text }) {
+    const email = c.user.lead ? to : c.user.email;
+    if (!member(email)) return [400, 'ไม่พบสมาชิกคนนี้'];
+    if (typeof text !== 'string' || !text.trim() || text.length > 1000) return [400, 'ข้อความยาวได้ไม่เกิน 1,000 ตัวอักษร'];
+    const t = mail[email] || { msgs: [], seen: {} }, at = Date.now();
+    return saveMail(email, { msgs: [...t.msgs, { at, lead: !!c.user.lead, text: text.trim() }], seen: { ...t.seen, [c.user.lead ? 'lead' : 'member']: at } }, c.user);
+  },
+  readMail(id, c, { to }) {
+    const email = c.user.lead ? to : c.user.email;
+    if (typeof email !== 'string' || !Object.hasOwn(mail, email)) return [400];
+    return saveMail(email, { ...mail[email], seen: { ...mail[email].seen, [c.user.lead ? 'lead' : 'member']: Date.now() } });
+  },
   // shown next to the name in the meeting room: 0 off, 1 on, 2 talking
   mic(id, c, { state }) {
     if (!c.player || ![0, 1, 2].includes(state)) return [400];
@@ -467,7 +497,7 @@ http.createServer(async (req, res) => {
     // nginx/Cloudflare for a while, and it would still hold the character
     for (const [oid, c] of clients) if (c.user.email === user.email) { push(c, { type: 'replaced' }); c.res.end(); drop(oid); }
     clients.set(id, { res, user, player: null });
-    push(clients.get(id), { type: 'hello', players: players(), meeting, tasks: tasksFor(user), note: notes[user.email]?.text || '' });
+    push(clients.get(id), { type: 'hello', players: players(), meeting, tasks: tasksFor(user), mail: mailFor(user), note: notes[user.email]?.text || '' });
     const ping = setInterval(() => res.write(': ping\n\n'), 20000); // keeps proxies/tunnels from closing it
     req.on('close', () => { clearInterval(ping); if (clients.get(id)?.res === res) drop(id); });
     return;

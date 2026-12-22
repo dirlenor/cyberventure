@@ -110,6 +110,26 @@ try {
   await wait(100);
   assert.deepEqual(mate.seen.filter(m => m.type === 'mic').map(m => m.state), [2], 'others see who is talking');
   assert.equal(member.seen.filter(m => m.type === 'mic').length, 0);
+
+  // private letters: only the two of them, whoever asks
+  const letters = who => who.seen.filter(m => m.type === 'mail');
+  assert.equal(await member.send('sendMail', { to: second, text: ' ติดปัญหาอยู่ ' }), 204, 'a member cannot pick another recipient');
+  assert.equal(await lead.send('sendMail', { to: first, text: 'เล่ามาเลย' }), 204);
+  assert.equal(await lead.send('sendMail', { to: 'nobody@example.test', text: 'x' }), 400);
+  assert.equal(await lead.send('sendMail', { to: '__proto__', text: 'x' }), 400);
+  assert.equal(await member.send('sendMail', { text: '  ' }), 400);
+  assert.equal(await member.send('sendMail', { text: 'ก'.repeat(1001) }), 400);
+  assert.equal(await member.send('readMail', {}), 204);
+  assert.equal(await mate.send('readMail', { to: first }), 400, 'not their thread');
+  await wait(100);
+  assert.equal(letters(mate).length, 0, 'nobody else hears of it');
+  assert.deepEqual(letters(member).map(m => m.fresh), [false, true, false]);
+  assert.deepEqual(letters(lead).map(m => m.fresh), [true, false, false]);
+  const thread = letters(lead).at(-1).thread;
+  assert.equal(thread.with, first);
+  assert.deepEqual(thread.msgs.map(m => [m.text, m.mine]), [['ติดปัญหาอยู่', false], ['เล่ามาเลย', true]]);
+  assert.ok(thread.theirs >= thread.msgs[1].at, 'the lead sees it was read');
+  assert.ok(!JSON.stringify(letters(member)).includes('@'), 'no emails for members');
   console.log('Task limit, shared tasks, steps and due-soon alert OK');
 } finally { srv.kill(); rmSync(dir, { recursive: true, force: true }); }
 process.exit(0);

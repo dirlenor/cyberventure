@@ -1,6 +1,6 @@
 """Small pixel icons drawn from text grids -> assets/ui/icons/. usage: python3 tools/build_pixel_icons.py"""
 from PIL import Image
-INK = {"#": "#3a2530", "w": "#fff8ee", "c": "#ecd5c4", "p": "#f2668b", "t": "#1d857b", "y": "#f5c542", "b": "#b97a5a", "g": "#cfc0b6"}
+INK = {"#": "#3a2530", "w": "#fff8ee", "c": "#ecd5c4", "p": "#f2668b", "t": "#1d857b", "y": "#f5c542", "b": "#b97a5a", "g": "#cfc0b6", "k": "#f48aa5", "s": "#b7d8e3"}
 ICONS = {
     "submitted": """
 ..############..
@@ -17,6 +17,44 @@ ICONS = {
 #pppppppppppppp#
 #pppppppppppppp#
 ################""",
+    "chat": """
+................
+..############..
+.#tttttttttttt#.
+#tttttttttttttt#
+#tttttttttttttt#
+#ttwwttwwttwwtt#
+#ttwwttwwttwwtt#
+#tttttttttttttt#
+#tttttttttttttt#
+.#tttttttttttt#.
+..####tt######..
+.....#tt#.......
+.....#t#........
+.....##.........
+................
+................""",
+    "phone": """
+..##........##..
+.#kk#......#kk#.
+.#kkk######kkk#.
+.#kkkkkkkkkkkk#.
+.#kk########kk#.
+.#k#wwwwwwww#k#.
+.#k#wwwwwwww#k#.
+.#k#sttttsss#k#.
+.#k#sttttsss#k#.
+.#k#stssssss#k#.
+.#k#sssswwws#k#.
+.#k#sssswwws#k#.
+.#k#ssssssws#k#.
+.#k#sttttsss#k#.
+.#k#stssssss#k#.
+.#k#ssssssss#k#.
+.#kk########kk#.
+.#kkkkk##kkkkk#.
+.#kkkkkkkkkkkk#.
+..############..""",
     "report": """
 .....######.....
 .#####gggg#####.
@@ -41,5 +79,7 @@ for name, grid in ICONS.items():
         for x, ch in enumerate(r):
             if ch != ".":
                 im.putpixel((x, y), tuple(int(INK[ch][i:i + 2], 16) for i in (1, 3, 5)) + (255,))
+    if name == "chat":
+        im = im.resize((96, 96), Image.NEAREST)  # the size of the other icons in the top tray
     im.save(f"assets/ui/icons/{name}.png")
     print("ok ->", name, im.size)

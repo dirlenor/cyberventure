@@ -47,7 +47,7 @@
   dialog::backdrop { background: rgba(0, 0, 0, .5); }
   #teamDlg { width: 420px; }
   /* the task board: the wooden quest board from the Assign Room, seen up close. Corners are notched like the sprites */
-  #tasksDlg, #composeDlg, #reportDlg, #dueDlg { --ink: #3a2530; border-radius: 0; overflow: visible; max-width: none; max-height: none; }
+  #tasksDlg, #composeDlg, #reportDlg, #dueDlg, #mailDlg { --ink: #3a2530; border-radius: 0; overflow: visible; max-width: none; max-height: none; }
   #tasksDlg { box-sizing: border-box; width: min(1040px, calc(100vw - 24px)); height: min(640px, calc(100dvh - 32px)); padding: 12px; background: #e3a07d;
     box-shadow: inset 0 3px #f2bd9b, inset 0 -4px #bd7159, 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 0 14px 0 -2px #0004; }
   #tasksDlg[open] { display: flex; flex-direction: column; gap: 10px; }
@@ -57,7 +57,7 @@
   .px:hover { filter: brightness(1.05); }
   .px:active { box-shadow: inset 0 3px #0002, 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
   .px.go { background: #186e68; color: #fff; }
-  #tasksDlg :focus-visible, #composeDlg :focus-visible, #reportDlg :focus-visible, #dueDlg :focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }
+  #tasksDlg :focus-visible, #composeDlg :focus-visible, #reportDlg :focus-visible, #dueDlg :focus-visible, #mailDlg :focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }
   #taskError, #composeError { margin: 0; color: #8e272b; opacity: 1; font-weight: 650; }
   #taskError { background: #ffe1dc; padding: 6px 10px; }
   #taskError:empty, #composeError:empty { display: none; }
@@ -131,12 +131,54 @@
   .face { flex: none; width: 28px; height: 26px; background: var(--c) no-repeat -10px -11px / 288px 256px; image-rendering: pixelated; display: inline-grid; place-items: center; font-weight: 700; color: #fff; }
 
   #reportBtn { display: flex; align-items: center; gap: 6px; } #reportBtn img { width: 24px; height: 21px; image-rendering: pixelated; }
-  #reviewBtn { display: flex; align-items: center; gap: 5px; padding: 5px 8px; animation: nudge 1.6s steps(2, jump-none) infinite; }
+  #reviewBtn, #mailHead { display: flex; align-items: center; gap: 5px; padding: 5px 8px; animation: nudge 1.6s steps(2, jump-none) infinite; }
+  #mailHead img { width: 30px; height: 30px; margin: -1px 0; image-rendering: pixelated; }
   #reviewBtn img { width: 32px; height: 28px; image-rendering: pixelated; }
-  #reviewBtn b { min-width: 18px; padding: 0 4px; box-sizing: border-box; background: #a3272d; color: #fff; font-size: 13px; line-height: 18px; text-align: center; }
-  #reportBtn[hidden], #reviewBtn[hidden] { display: none; }
+  #reviewBtn b, #mailHead b { min-width: 18px; padding: 0 4px; box-sizing: border-box; background: #a3272d; color: #fff; font-size: 13px; line-height: 18px; text-align: center; }
+  #reportBtn[hidden], #reviewBtn[hidden], #mailHead[hidden] { display: none; }
   @keyframes nudge { 0%, 60%, 100% { margin-top: 0; } 80% { margin-top: -5px; } }
-  @media (prefers-reduced-motion: reduce) { #reviewBtn { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #reviewBtn, #mailHead { animation: none; } }
+
+  /* the phone lies beside the minimap, always in view: tap it to chat */
+  #mailBtn { position: absolute; right: calc(clamp(104px, 29vw, 176px) + 18px); bottom: calc(100% + 8px); display: grid; justify-items: center; padding: 0; background: none; border-radius: 0; color: var(--ink, #3a2530); transition: transform .12s ease; }
+  #mailBtn img { width: 64px; height: 80px; image-rendering: pixelated; filter: drop-shadow(0 3px 0 #0005); }
+  #mailBtn span { margin-top: -5px; padding: 1px 10px; background: #fff0bf; border: 2px solid #644a46; font-size: 13px; font-weight: 700; position: relative; }
+  #mailBtn:hover { transform: translateY(-4px) rotate(-3deg); } #mailBtn:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }
+  #mailBtn .dotBadge { top: 6px; right: -6px; min-width: 22px; height: 22px; font-size: 13px; line-height: 18px; background: #a3272d; border-color: #fff0bf; }
+  @media (max-width: 700px) { #mailBtn img { width: 48px; height: 60px; } #mailBtn span { font-size: 12px; padding: 0 8px; } }
+
+  /* private chat: a phone in a cat-ear case */
+  #mailDlg { box-sizing: border-box; width: min(384px, calc(100vw - 28px)); height: min(690px, calc(100dvh - 76px)); padding: 12px; background: #f48aa5;
+    box-shadow: inset 0 4px #ffb3c4, inset 0 -5px #d9668a, 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 0 14px 0 -2px #0004; }
+  #mailDlg::before, #mailDlg::after { content: ''; position: absolute; top: -28px; left: 34px; width: 56px; height: 28px; background: linear-gradient(#ffb3c4, #ffb3c4) 50% 100% / 24px 12px no-repeat, linear-gradient(#f48aa5, #f48aa5) 50% 100% / 48px 8px no-repeat, linear-gradient(#f48aa5, #f48aa5) 50% 100% / 32px 16px no-repeat, linear-gradient(#f48aa5, #f48aa5) 50% 100% / 16px 24px no-repeat, var(--ink);
+    clip-path: polygon(16px 0, 40px 0, 40px 8px, 48px 8px, 48px 16px, 56px 16px, 56px 28px, 0 28px, 0 16px, 8px 16px, 8px 8px, 16px 8px); }
+  #mailDlg::after { left: auto; right: 34px; }
+  #mailDlg[open] { display: flex; }
+  #phone { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: 4px; background: #fffaf4; font-size: 14px; box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink); }
+  #phone p { margin: 0; opacity: 1; } #phone button { border-radius: 0; }
+  #phoneBar { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 4px 12px; font-size: 11px; font-weight: 700; } #phoneBar::before { content: ''; position: absolute; left: 50%; top: 0; width: 84px; height: 12px; margin-left: -42px; background: var(--ink); }
+  #phoneBar i { width: 18px; height: 8px; box-shadow: 0 0 0 2px var(--ink); background: linear-gradient(#3bb273, #3bb273) 1px 1px / 13px 6px no-repeat; }
+  #phone > header { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px 4px; border-bottom: 2px solid #ecd5c4; } #phone > header button { width: 36px; height: 36px; padding: 0; background: none; color: var(--ink); font-size: 24px; line-height: 1; } #phone > header button:hover { background: #f8e6d5; } #mailBack[hidden] { display: block; visibility: hidden; }
+  #mailWith { flex: 1; min-width: 0; text-align: center; font-weight: 700; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #mailWith small { display: block; font-size: 11.5px; font-weight: 400; color: #5e4a52; }
+  .chatFace { position: relative; flex: none; display: inline-block; line-height: 0; } .chatFace .on { position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; background: #3bb273; box-shadow: 0 0 0 2px #fffaf4; }
+  #mailList { flex: 1; min-height: 0; overflow-y: auto; } #mailList[hidden], #mailThread[hidden], #mailForm[hidden] { display: none; }
+  #mailList button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; background: none; color: inherit; text-align: left; border-bottom: 1px solid #f0dfd0; } #mailList button:hover { background: #fdebdc; }
+  #mailList .face { width: 44px; height: 42px; background-size: 432px 384px; background-position: -14px -16px; }
+  #mailList .txt { flex: 1; min-width: 0; font-weight: 700; } #mailList small { display: block; margin-top: 2px; font-weight: 400; font-size: 12.5px; color: #5e4a52; } #mailList .txt, #mailList small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mailList .end { flex: none; display: grid; justify-items: end; gap: 4px; font-size: 11.5px; color: #5e4a52; min-height: 36px; } #mailList .end b { min-width: 18px; box-sizing: border-box; padding: 0 5px; background: #a3272d; color: #fff; line-height: 18px; text-align: center; }
+  #mailThread { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #7fa9b8 transparent; margin: 0; padding: 12px 12px 16px; list-style: none; display: flex; flex-direction: column; gap: 5px; background: radial-gradient(#fff6 2px, transparent 2.5px) 0 0 / 24px 24px, #b7d8e3; }
+  #mailThread .day { align-self: center; margin: 6px 0; padding: 2px 10px; font-size: 11.5px; background: #5b7f8d; color: #fff; } #mailThread .none { margin: auto; padding: 10px 16px; text-align: center; line-height: 1.6; color: #294b58; }
+  .msg { display: flex; align-items: flex-end; gap: 7px; max-width: 88%; padding-left: 37px; position: relative; } .msg.first { margin-top: 7px; } .msg > .face { position: absolute; left: 0; top: 0; }
+  .msg p { padding: 6px 9px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; background: var(--b, #fff); box-shadow: 0 -3px var(--b, #fff), 0 3px var(--b, #fff), -3px 0 var(--b, #fff), 3px 0 var(--b, #fff); margin: 3px !important; position: relative; }
+  .msg.first p::before { content: ''; position: absolute; top: 5px; left: -7px; width: 4px; height: 6px; background: var(--b, #fff); }
+  .msg.mine { --b: #a6e59a; align-self: flex-end; flex-direction: row-reverse; padding: 0; } .msg.mine.first p::before { left: auto; right: -7px; }
+  .msg small { flex: none; font-size: 11px; line-height: 1.25; color: #294b58; } .msg.mine small { text-align: right; }
+  #mailForm { margin: 0; padding: 8px 8px 10px; border-top: 2px solid #ecd5c4; }
+  #mailQuick { display: flex; gap: 6px; margin-bottom: 8px; overflow-x: auto; scrollbar-width: none; } #mailQuick button { flex: none; padding: 4px 9px; background: #fde3ea; color: #7c2440; font-size: 12.5px; } #mailQuick button:hover { background: #ffc9d6; }
+  #mailForm .write { display: flex; gap: 8px; align-items: flex-end; } #mailForm textarea { flex: 1; min-width: 0; box-sizing: border-box; field-sizing: content; min-height: 36px; max-height: 110px; resize: none; padding: 7px 10px; border: 0; border-radius: 0; background: #f4e9df; color: var(--ink); font: 14px/1.5 system-ui; } #mailForm textarea::placeholder { color: #75595c; opacity: 1; }
+  #mailForm [type=submit] { min-height: 36px; padding: 0 14px; background: #186e68; color: #fff; font-weight: 700; }
+  #mailError { color: #8e272b; font-weight: 650; } #mailError:not(:empty) { margin-top: 6px; }
+  .mate .write { flex: none; align-self: flex-start; padding: 3px; border-radius: 0; background: none; line-height: 0; } .mate .write:hover { background: #fff4e8; } .mate .write img { width: 24px; height: 24px; image-rendering: pixelated; }
 
   /* the lead's monthly report: a ring binder from the desk. Cover, divider tabs, paper page */
   #reportDlg { --ok: #00897a; --late: #c9403a; --open: #8f7b74; box-sizing: border-box; width: min(1080px, calc(100vw - 24px)); height: min(760px, calc(100dvh - 32px)); padding: 12px; background: #2c6a66;
@@ -281,8 +323,10 @@
   #historyDlg h3 { font-size: 13px; margin: 12px 0 4px; color: #6d5f6f; }
   #historyDlg pre { margin: 0; white-space: pre-wrap; font: 14px/1.55 system-ui; }
   .tag.done { background: #c9ecd9; } .tag.late { background: #f6c9c3; }
-  #boardBtn, #reportBtn, #reviewBtn { position: absolute; transform: translate(-50%, -100%); color: #362d32; background: #fff0bf; border: 2px solid #644a46; border-radius: 12px; box-shadow: 0 2px 0 #443244; padding: 5px 9px; font-weight: 650; white-space: nowrap; }
-  #boardBtn::after, #reportBtn::after, #reviewBtn::after { content: ''; position: absolute; bottom: -5px; left: calc(50% - 4px); width: 7px; height: 7px; background: #fff0bf; border: solid #644a46; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #heads { position: absolute; transform: translate(-50%, -100%); display: flex; gap: 6px; }
+  #boardBtn, #reportBtn { position: absolute; transform: translate(-50%, -100%); } #reviewBtn, #mailHead { position: relative; }
+  #boardBtn, #reportBtn, #reviewBtn, #mailHead { color: #362d32; background: #fff0bf; border: 2px solid #644a46; border-radius: 12px; box-shadow: 0 2px 0 #443244; padding: 5px 9px; font-weight: 650; white-space: nowrap; }
+  #boardBtn::after, #reportBtn::after, #reviewBtn::after, #mailHead::after { content: ''; position: absolute; bottom: -5px; left: calc(50% - 4px); width: 7px; height: 7px; background: #fff0bf; border: solid #644a46; border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .member { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #e4d6cb; }
   .member > div { flex: 1; min-width: 0; }
   .member small { display: block; opacity: .6; overflow: hidden; text-overflow: ellipsis; }
@@ -326,7 +370,7 @@
     <canvas id="c" width="640" height="384"></canvas>
     <button id="boardBtn" hidden></button>
     <button id="reportBtn" hidden><img src="../assets/ui/icons/report.png" alt="">รีพอร์ตทีม</button>
-    <button id="reviewBtn" hidden><img src="../assets/ui/icons/submitted.png" alt=""><b></b></button>
+    <div id="heads"><button id="reviewBtn" hidden><img src="../assets/ui/icons/submitted.png" alt=""><b></b></button><button id="mailHead" hidden><img src="../assets/ui/icons/chat.png" alt=""><b></b></button></div>
     <div id="postits" hidden></div>
     <div id="screenView" class="hud" hidden>
       <header><span id="screenTabs"></span><button id="screenMin" title="พับ/กาง">–</button><button id="screenFull" title="เต็มจอ">⛶</button></header>
@@ -353,6 +397,7 @@
     </div>
     <div id="joy" class="hud" hidden><i></i></div>
     <div id="voice" class="hud" hidden>
+      <button id="mailBtn" aria-label="แชต"><img src="../assets/ui/icons/phone.png" alt=""><span>แชต</span><b id="mailBadge" class="dotBadge" hidden></b></button>
       <figure id="minimap" aria-label="แผนที่ย่อของออฟฟิศ">
         <canvas id="mapMarkers" role="img" aria-label="วงขาวคือตำแหน่งของคุณ จุดสีคือตำแหน่งเพื่อน"></canvas>
         <figcaption id="mapRoom"></figcaption>
@@ -430,6 +475,20 @@
     <p id="composeError" role="alert"></p>
     <div class="foot"><button type="button" class="px" id="dropTask" hidden>ลบงานนี้</button><button type="button" class="px" onclick="this.closest('dialog').close()">ยกเลิก</button><button type="submit" class="px go"></button></div>
   </form>
+</dialog>
+
+<dialog id="mailDlg" aria-label="แชต">
+  <div id="phone">
+    <div id="phoneBar" aria-hidden="true"><time></time><i></i></div>
+    <header><button id="mailBack" aria-label="กลับไปหน้ารายชื่อ">‹</button><div id="mailWith"></div><button aria-label="ปิดแชต" onclick="this.closest('dialog').close()">×</button></header>
+    <nav id="mailList" aria-label="รายชื่อแชต"></nav>
+    <ol id="mailThread" aria-live="polite"></ol>
+    <form id="mailForm">
+      <div id="mailQuick"></div>
+      <div class="write"><textarea name="text" rows="1" maxlength="1000" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" required></textarea><button type="submit">ส่ง</button></div>
+      <p id="mailError" role="alert"></p>
+    </form>
+  </div>
 </dialog>
 
 <dialog id="dueDlg" aria-labelledby="dueTitle">
@@ -721,6 +780,8 @@ function onEvent(e) {
     meeting = m.meeting;
     if (document.activeElement !== $('notesText')) $('notesText').value = m.note || '';
     updateTasks(m.tasks || []);
+    mail.clear(); for (const t of m.mail || []) mail.set(t.with, t);
+    drawMail();
     renderPicks();
   }
   if (m.type === 'join') { others.set(m.player.id, person(m.player)); renderPicks(); }
@@ -728,6 +789,7 @@ function onEvent(e) {
     if (m.id === myId) myDoing = m.titles;
     const p = m.id === myId ? me : others.get(m.id); if (p) p.doing = m.titles;
   }
+  if (m.type === 'mail') onMail(m.thread, m.fresh);
   if (m.type === 'mic') { const p = others.get(m.id); if (p) p.mic = m.state; }
   if (m.type === 'leave') { others.delete(m.id); hangUp(m.id); renderPicks(); }
   if (m.type === 'rename') {
@@ -753,7 +815,7 @@ function onEvent(e) {
     mic?.getTracks().forEach(t => t.stop());
     me = null;
     $('tasksDlg').close(); $('composeDlg').close(); $('reportDlg').close();
-    for (const id of ['top', 'voice', 'joy', 'brand', 'pickStep', 'login', 'waitStep', 'boardBtn', 'reportBtn', 'reviewBtn', 'postits']) $(id).hidden = true;
+    for (const id of ['top', 'voice', 'joy', 'brand', 'pickStep', 'login', 'waitStep', 'boardBtn', 'reportBtn', 'reviewBtn', 'mailHead', 'postits']) $(id).hidden = true;
     $('lobby').hidden = false;
     $('lobbyMsg').innerHTML = 'บัญชีนี้เปิดเกมในแท็บหรือเครื่องอื่นแล้ว<br><button onclick="location.reload()" style="margin-top:10px">ใช้ที่นี่แทน</button>';
   }
@@ -848,7 +910,7 @@ async function refreshTeam() {
   if (!account?.lead) return;
   const t = await (await fetch(apiUrl('/team'))).json();
   teamPeople = t.people;
-  drawWho(); drawBoard();
+  drawWho(); drawBoard(); drawMail();
   const pending = t.people.filter(p => p.status === 'pending').length;
   const members = t.people.filter(p => p.status === 'approved').length;
   $('pendingBadge').hidden = !pending; $('pendingBadge').textContent = pending;
@@ -980,6 +1042,7 @@ $('picks').onclick = async e => {
   $('schedule').hidden = !account.lead;
   $('teamBtn').hidden = !account.lead;
   updateTasks([...dailyTasks, ...pile]);
+  drawMail();
   refreshTeam();
   $('mic').hidden = !mic;
   if (!mic) toast(window.isSecureContext ? '🔇 ไม่ได้อนุญาตไมโครโฟน: ฟังได้อย่างเดียว' : '🔇 ไมค์ใช้ได้เฉพาะลิงก์ https: ตอนนี้ฟังได้อย่างเดียว', '#e0a800');
@@ -1298,7 +1361,7 @@ function drawMates() {
     const held = dailyTasks.filter(t => !t.doneAt && on(t, p.email));
     return `<li class="mate" data-email="${esc(p.email)}">${CHARS[p.char] ? `<i class="sprite" style="background-image:url(${ASSETS}/sprites/${p.char}.png)"></i>` : face(p.char, p.name)}<div><b>${esc(p.name)}</b>${
       held.map(t => `<span class="slot ${colOf(t)}" title="${esc(t.title)} · ${t.startedAt ? 'กำลังทำ' : 'รอเริ่ม'}">${esc(t.title)}</span>`).join('')}${
-      '<span class="slot free">ว่าง</span>'.repeat(Math.max(0, MAX_OPEN - held.length))}</div></li>`;
+      '<span class="slot free">ว่าง</span>'.repeat(Math.max(0, MAX_OPEN - held.length))}</div><button class="write" aria-label="แชตกับ ${esc(p.name)}" title="แชตกับ ${esc(p.name)}"><img src="../assets/ui/icons/chat.png" alt=""></button></li>`;
   }).join('') + '<li class="hint">ลากการ์ดจากกองมาใส่น้องได้เลย<br>ลากใส่อีกคนถ้าอยากให้ทำด้วยกัน</li>';
 }
 function drawPile(fresh) {
@@ -1371,6 +1434,7 @@ $('taskCols').ondragstart = e => {
 };
 $('taskCols').ondragover = e => { const c = dropCol(e); if (c) e.preventDefault(); if (dragging) markCols(c); };
 $('taskCols').ondrop = e => { const c = dropCol(e); if (!c) return; e.preventDefault(); moveCard(dragging.id, c.dataset.col); };
+$('mates').onclick = e => { const b = e.target.closest('.write'); if (b) openMail(b.closest('.mate').dataset.email); };
 $('mates').ondragover = e => { const m = dropMate(e); if (m) e.preventDefault(); if (dragging) markCols(m); };
 $('mates').ondrop = e => { const m = dropMate(e); if (!m) return; e.preventDefault(); give(dragging.id, m.dataset.email); };
 document.addEventListener('dragend', () => { dragging = null; markCols(); document.querySelector('.taskCard.drag')?.classList.remove('drag'); });
@@ -1552,6 +1616,87 @@ $('postits').onpointerdown = e => {
   for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) addEventListener(n, f);
 };
 
+// ---------- private chat: each member with the lead ----------
+const mail = new Map(); // the lead: member email -> thread; a member: '' -> their one thread
+const drafts = {}; // what was typed but not sent, per thread
+let mailTo = ''; // the open thread; null: the lead's list of chats
+const emptyThread = { msgs: [], seen: 0, theirs: 0 };
+const unread = t => t.msgs.filter(m => !m.mine && m.at > t.seen).length;
+const mailPeople = () => account.lead ? mates().map(p => ({ key: p.email, name: p.name, char: p.char })) : [{ key: '', name: mail.get('')?.name || 'หัวหน้าทีม', char: mail.get('')?.char || 'lead' }];
+const reading = key => $('mailDlg').open && mailTo === key && !document.hidden;
+function drawMail() {
+  if (!account) return;
+  const people = mailPeople(), waiting = people.reduce((n, p) => n + unread(mail.get(p.key) || emptyThread), 0);
+  $('mailBtn').setAttribute('aria-label', waiting ? `แชต มีข้อความใหม่ ${waiting} ข้อความ` : 'แชต');
+  $('mailBadge').hidden = !waiting; $('mailBadge').textContent = waiting;
+  $('mailHead').hidden = !me || !waiting; $('mailHead').querySelector('b').textContent = waiting;
+  $('mailHead').setAttribute('aria-label', `มีข้อความใหม่ ${waiting} ข้อความ`);
+  if (!$('mailDlg').open) return;
+  const p = people.find(p => p.key === mailTo), here = c => [...others.values()].some(o => o.char === c);
+  const head = p => `<span class="chatFace">${face(p.char, p.name)}${here(p.char) ? '<i class="on"></i>' : ''}</span>`;
+  $('phoneBar').querySelector('time').textContent = taskTime.format(Date.now());
+  $('mailBack').hidden = !account.lead || !p; $('mailList').hidden = !!p; $('mailThread').hidden = $('mailForm').hidden = !p;
+  if (!p) { // the lead's chats, newest first
+    mailTo = null;
+    $('mailWith').textContent = 'แชต';
+    const last = p => mail.get(p.key)?.msgs.at(-1);
+    $('mailList').innerHTML = people.sort((a, b) => (last(b)?.at || 0) - (last(a)?.at || 0)).map(p => { const m = last(p), n = unread(mail.get(p.key) || emptyThread);
+      return `<button data-key="${esc(p.key)}">${head(p)}<span class="txt">${esc(p.name)}<small>${m ? (m.mine ? 'คุณ: ' : '') + esc(m.text) : 'แตะเพื่อเริ่มคุย'}</small></span><span class="end">${
+        m ? taskDay.format(m.at) === taskDay.format(Date.now()) ? taskTime.format(m.at) : shortDay(m.at) : ''}${n ? `<b aria-label="ยังไม่อ่าน ${n}">${n}</b>` : ''}</span></button>`; }).join('') || '<p style="padding:30px;text-align:center">ยังไม่มีสมาชิกในทีม</p>';
+    return;
+  }
+  const t = mail.get(p.key) || emptyThread;
+  if (reading(mailTo)) chatToast(mailTo)?.remove();
+  $('mailWith').innerHTML = `${esc(p.name)}<small>${here(p.char) ? 'ออนไลน์อยู่' : 'ไม่ได้ออนไลน์ จะเห็นเมื่อเข้ามา'}</small>`;
+  let day = '', side = null;
+  $('mailThread').innerHTML = t.msgs.map(m => {
+    const d = taskDay.format(m.at), label = d === day ? '' : `<li class="day">${d === taskDay.format(Date.now()) ? 'วันนี้' : d}</li>`, first = !!label || side !== m.mine; day = d; side = m.mine;
+    return `${label}<li class="msg${m.mine ? ' mine' : ''}${first ? ' first' : ''}">${first && !m.mine ? face(p.char, p.name) : ''}<p>${esc(m.text)}</p><small>${m.mine && t.theirs >= m.at ? 'อ่านแล้ว<br>' : ''}${taskTime.format(m.at)}</small></li>`;
+  }).join('') || `<li class="none">ทักทาย ${esc(p.name)} ได้เลย<br>คนอื่นในทีมไม่เห็นแชตนี้</li>`;
+  $('mailThread').scrollTop = 1e9;
+  if (unread(t) && reading(mailTo) && t.asked !== t.msgs.length) { t.asked = t.msgs.length; send('readMail', { to: mailTo }).catch(() => {}); }
+}
+function openMail(key) {
+  mailTo = key;
+  if (!$('mailDlg').open) $('mailDlg').showModal();
+  drawMail();
+  $('mailError').textContent = '';
+  if (mailTo === null) return $('mailList').querySelector('button')?.focus();
+  $('mailQuick').innerHTML = (account.lead ? ['เป็นยังไงบ้าง', 'งานถึงไหนแล้ว', 'ต้องการความช่วยเหลือบอกพี่นะ'] : ['ติดปัญหาอยู่', 'ใกล้เสร็จแล้ว', 'ขอเวลาเพิ่มได้ไหม']).map(x => `<button type="button">${x}</button>`).join('');
+  const box = $('mailForm').elements.text; box.value = drafts[mailTo] || ''; box.focus();
+}
+const chatToast = key => [...$('toasts').children].find(x => x.dataset.chat === key);
+function onMail(t, fresh) {
+  mail.set(t.with, t); drawMail();
+  if (!fresh || reading(t.with)) return;
+  const name = mailPeople().find(p => p.key === t.with)?.name || 'สมาชิก', text = t.msgs.at(-1).text;
+  chatToast(t.with)?.remove(); // one per person, the newest
+  toast(`💬 ${name}: ${text.length > 80 ? text.slice(0, 80) + '…' : text}`, '#d9566f', ['อ่าน', () => openMail(t.with)]).dataset.chat = t.with;
+  if (chimeContext?.state === 'running') playInviteChime();
+  systemNote('💬 ' + name, text, 'mail-' + t.with, () => openMail(t.with));
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) drawMail(); }); // back on this tab: now it is read
+$('mailBtn').onclick = $('mailBack').onclick = () => openMail(account.lead ? null : '');
+$('mailHead').onclick = () => openMail(mailPeople().find(p => unread(mail.get(p.key) || emptyThread))?.key ?? null);
+$('mailList').onclick = e => { const b = e.target.closest('button'); if (b) openMail(b.dataset.key); };
+$('mailQuick').onclick = e => {
+  const b = e.target.closest('button'), box = $('mailForm').elements.text; if (!b) return;
+  box.value = drafts[mailTo] = (box.value.trim() ? box.value.trimEnd() + ' ' : '') + b.textContent; box.focus();
+};
+$('mailForm').oninput = e => { drafts[mailTo] = e.target.value; };
+$('mailForm').onkeydown = e => { if (e.target.name === 'text' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('mailForm').requestSubmit(); } };
+$('mailForm').onsubmit = async e => {
+  e.preventDefault();
+  const box = $('mailForm').elements.text, button = $('mailForm').querySelector('[type=submit]'), to = mailTo, text = box.value.trim();
+  if (!text || button.disabled) return;
+  button.disabled = true; $('mailError').textContent = '';
+  const r = await send('sendMail', { to, text }).catch(() => null);
+  button.disabled = false;
+  if (!r?.ok) { $('mailError').textContent = (await r?.json().catch(() => null))?.error || 'ส่งไม่สำเร็จ ลองอีกครั้ง'; return; } // the text stays in the box
+  if (mailTo === to ? box.value.trim() === text : (drafts[to] || '').trim() === text) { drafts[to] = ''; if (mailTo === to) box.value = ''; } // unless they typed on
+  box.focus();
+};
+
 // ---------- new task ----------
 function drawWho() {
   const picked = new FormData($('taskForm')).getAll('assignee'), people = teamPeople.filter(p => !p.lead && p.status === 'approved');
@@ -1687,9 +1832,9 @@ const fmt = t => new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minu
 const dur = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s < 60 ? `${s} วิ` : `${Math.ceil(s / 60)} นาที`; };
 const names = chars => chars.map(c => CHARS[c].name).join(', ');
 
-function systemNote(title, body, id) { // only when they are in another tab
+function systemNote(title, body, id, open = () => openTasks(id)) { // only when they are in another tab
   if (document.hidden && window.Notification?.permission === 'granted') try {
-    new Notification(title, { body, tag: id }).onclick = () => { focus(); openTasks(id); };
+    new Notification(title, { body, tag: id }).onclick = () => { focus(); open(); };
   } catch {} // Android Chrome only allows this from a service worker; what is on the page is still there
 }
 function dueSoon(id) {
@@ -1725,6 +1870,7 @@ function toast(text, color, action, taskId) {
     const p = document.createElement('p'); p.textContent = text; el.firstChild.replaceWith(p);
     const x = document.createElement('button'); x.className = 'ghost'; x.textContent = 'รับทราบ'; x.onclick = () => el.remove(); el.append(x);
   } else setTimeout(() => el.remove(), action ? 30000 : 8000);
+  return el;
 }
 function playInviteChime() {
   const start = chimeContext.currentTime;
@@ -1894,7 +2040,7 @@ function frame(now) {
     $(id).hidden = !show || myRoom?.name !== room; // a button pinned above a piece of furniture
     if (!$(id).hidden) pin(id, item.x, item.y - item.img.height - 6);
   }
-  if (!$('reviewBtn').hidden) pin('reviewBtn', me.x, me.y - FH - 5);
+  pin('heads', me.x, me.y - FH - 5 - (me.doing?.length ? 11 : 0)); // above the task title, if there is one
   const noting = !!(meeting?.live && myRoom?.private);
   if ($('notesPanel').hidden === noting) { $('notesPanel').hidden = !noting; if (noting) $('notesTopic').textContent = meeting.topic; }
   const track = mic?.getAudioTracks()[0]; // outside the meeting room nothing leaves this device
