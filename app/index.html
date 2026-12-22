@@ -202,7 +202,8 @@
   .repSum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding-bottom: 12px; border-bottom: 2px solid #ecd5c4; }
   .key { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12px; color: #5e4a52; } .key span { display: inline-flex; align-items: center; gap: 5px; }
   .sq { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 0; font: 700 12px/1 system-ui; color: #fff; background: var(--ok); }
-  .sq.late { background: var(--late); } .sq.miss { background: #fff4e8; color: var(--late); border: 2px solid var(--late); } .sq.open { background: #fff4e8; border: 2px solid var(--open); }
+  .sq.late { background: var(--late); } .sq.miss { background: #fff4e8; color: var(--late); border: 2px solid var(--late); }   .sq.meet { background: #7a5bc0; font-size: 9px; } .sq.meet.off { background: #fff4e8; color: #7a5bc0; border: 2px solid #7a5bc0; font-size: 12px; }
+  .sq.open { background: #fff4e8; border: 2px solid var(--open); }
   .key .sq { width: 15px; height: 15px; font-size: 10px; }
   button.sq:hover { outline: 2px solid var(--ink); }
   .pRow { display: grid; grid-template-columns: 170px 1fr; gap: 6px 20px; padding: 16px 0; border-bottom: 2px solid #ecd5c4; }
@@ -210,7 +211,10 @@
   .pRow .id .sprite { width: 72px; height: 88px; background: var(--c) no-repeat 0 -6px / 432px 384px; image-rendering: pixelated; }
   .pRow .id small { font-weight: 400; font-size: 12px; color: #5e4a52; }
   .pRow .id u { font-size: 12px; font-weight: 600; color: #186e68; text-underline-offset: 3px; } .pRow .id:hover u { color: var(--ink); }
-  .figs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 0; }
+  .topics { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 32px; } .topics li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ecd5c4; break-inside: avoid; } .topics b { overflow-wrap: anywhere; } .topics span { white-space: nowrap; color: #5e4a52; }
+  .away { opacity: .35; filter: grayscale(1); } .came { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; } .came li { display: flex; align-items: center; gap: 9px; } .came small { display: block; color: #5e4a52; }
+  .figs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0; }
+  .meetFigs { grid-template-columns: repeat(4, 1fr); padding: 16px 0 4px; }
   .figs dt { font-size: 12px; color: #5e4a52; } .figs dd { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.25; } .figs dd small { display: block; font-size: 12px; font-weight: 400; color: #5e4a52; }
   .weeks { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
   .weeks > div { border-top: 2px solid #ecd5c4; padding-top: 5px; min-width: 0; } .weeks small { display: block; margin-bottom: 5px; color: #5e4a52; } .weeks span { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -218,7 +222,7 @@
   .rt table { width: 100%; border-collapse: collapse; }
   .rt th { padding: 0 8px 4px 0; text-align: left; border-bottom: 2px solid var(--ink); white-space: nowrap; } .rt th button { padding: 4px 0; background: none; border-radius: 0; color: inherit; font-size: 12px; font-weight: 650; }
   .rt td { padding: 7px 8px 7px 0; border-bottom: 1px solid #ecd5c4; vertical-align: middle; font-variant-numeric: tabular-nums; }
-  .rt tr[data-task] { cursor: pointer; } .rt tr[data-task]:hover td { background: #fbe8d6; }
+  .rt tr:is([data-task], [data-meet]) { cursor: pointer; } .rt tr:is([data-task], [data-meet]):hover td { background: #fbe8d6; }
   .rt td:first-child button { display: flex; align-items: center; gap: 8px; padding: 0; background: none; border-radius: 0; color: inherit; text-align: left; font-weight: 650; min-width: 190px; }
   .rt td.n { white-space: nowrap; } .rt td small { display: block; color: #5e4a52; } .rt td .bad { color: #a3272d; font-weight: 650; }
   .rt .more td { padding: 4px 12px 14px 28px; background: #fbe8d6; } .more > td > div { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .more h4 { margin: 8px 0 4px; font-size: 12px; color: #5e4a52; } .more ol:not(.tl) { margin: 0; padding-left: 18px; line-height: 1.7; }
@@ -235,7 +239,7 @@
     #reportDlg > header { flex-wrap: wrap; } #repMonth { order: 3; width: 100%; justify-content: center; } #reportDlg h2 { margin-right: auto; }
     #repTabs { flex-wrap: wrap; padding: 0 4px; } #repTabs [data-tab] { padding-inline: 11px; } #repWho { order: -1; width: 100%; margin: 0; } #repPage { padding: 12px; }
     .pRow { grid-template-columns: 1fr; } .pRow .id { grid-row: auto; flex-direction: row; align-items: center; } .pRow .id .sprite { width: 48px; height: 58px; background-size: 288px 256px; background-position: 0 -4px; }
-    .figs { grid-template-columns: repeat(3, 1fr); } .more > td > div { grid-template-columns: 1fr; gap: 6px; }
+    .figs { grid-template-columns: repeat(3, 1fr); } .meetFigs { grid-template-columns: 1fr 1fr; } .topics { columns: 1; } .more > td > div { grid-template-columns: 1fr; gap: 6px; }
     .cal { grid-template-columns: repeat(7, minmax(0, 1fr)) 50px; } .cal button { min-height: 52px; padding: 3px; } .cal .it span, .cal .wk small { display: none; } .cal .items { display: flex; flex-wrap: wrap; gap: 2px; }
   }
 
@@ -965,7 +969,7 @@ $('notesText').oninput = () => {
 $('historyBtn').onclick = async () => {
   const list = await (await fetch(apiUrl('/meetings'))).json().catch(() => []);
   const when = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
-  $('historyList').innerHTML = list.map((m, i) => `<details ${i ? '' : 'open'}>
+  $('historyList').innerHTML = list.filter(m => !m.cancelled).map((m, i) => `<details ${i ? '' : 'open'}>
     <summary>${esc(m.topic)}<small>${when.format(m.when)} · ${m.notes.length} บันทึก</small></summary>
     ${m.notes.map(n => `<h3>${esc(n.name)}</h3><pre>${esc(n.text)}</pre>`).join('') || '<p>ไม่มีใครจดบันทึกในประชุมนี้</p>'}
   </details>`).join('') || '<p>ยังไม่มีประวัติประชุม</p>';
@@ -1442,7 +1446,7 @@ document.addEventListener('dragend', () => { dragging = null; markCols(); docume
 // ---------- monthly report (lead) ----------
 // Worked out here from the tasks the lead already holds. A task belongs to the month and day it is due.
 // ponytail: every task is sent to the lead on each change; move the report to its own endpoint once there are thousands
-const rep = { month: 0, tab: 'people', who: null, status: 'all', sort: 'due', dir: 1, open: null, from: 0, to: 0 };
+const rep = { month: 0, tab: 'people', who: null, meet: null, status: 'all', sort: 'due', dir: 1, open: null, from: 0, to: 0 };
 const DAY = 864e5;
 const outcome = t => firstSent(t) ? (firstSent(t) <= t.dueAt ? 'ok' : 'late') : Date.now() > t.dueAt ? 'miss' : 'open';
 const OUT = { ok: ['✓', 'ส่งตรงเวลา'], late: ['!', 'ส่งช้า'], miss: ['×', 'เลยกำหนด ยังไม่ส่ง'], open: ['', 'ยังไม่ถึงกำหนด'] };
@@ -1465,18 +1469,19 @@ function stats(list) {
 }
 // a share never stands without the counts it came from
 const share = (n, of, unit) => of ? `${Math.round(n / of * 100)}%<small>${n} จาก ${of} ${unit}</small>` : '–<small>ยังไม่มีข้อมูล</small>';
-function figures(s) {
+function figures(s, [met, asked]) {
   return `<dl class="figs"><div><dt>ส่งงานแล้ว</dt><dd>${s.sent}<small>จาก ${s.all} งาน</small></dd></div>
     <div><dt>ตรงเวลา</dt><dd>${share(s.onTime, s.due, 'งาน')}</dd></div>
     <div><dt>ผ่านในรอบแรก</dt><dd>${share(s.first, s.reviewed, 'งาน')}</dd></div>
     <div><dt>ทำตามไทม์ไลน์</dt><dd>${share(s.stepsOk, s.steps, 'ขั้น')}</dd></div>
-    <div><dt>เวลาทำเฉลี่ย</dt><dd>${s.work === null ? '–' : leftText(s.work)}<small>${s.work === null ? 'ยังไม่มีข้อมูล' : 'จากเริ่มถึงส่งครั้งแรก'}</small></dd></div></dl>`;
+    <div><dt>เวลาทำเฉลี่ย</dt><dd>${s.work === null ? '–' : leftText(s.work)}<small>${s.work === null ? 'ยังไม่มีข้อมูล' : 'จากเริ่มถึงส่งครั้งแรก'}</small></dd></div>
+    <div><dt>เข้าประชุม</dt><dd>${share(met, asked, 'ครั้ง')}</dd></div></dl>`;
 }
 const weekLabel = ([a, b], [from, to]) => { const x = new Date(Math.max(a, from)).getDate(), y = new Date(plusDays(Math.min(b, to), -1)).getDate(); return x === y ? `${x}` : `${x}–${y}`; };
-function personRow(p, list, bounds) {
+function personRow(p, list, bounds, meets) {
   const weeks = weeksOf(bounds), s = stats(list), shared = list.filter(t => t.people.length > 1).length, c = CHARS[p.char];
   return `<section class="pRow"><button class="id" data-who="${esc(p.email)}"><i class="sprite" style="--c:${c?.color || '#8b6f78'}44;${c ? `background-image:url(${ASSETS}/sprites/${p.char}.png)` : ''}"></i><span>${esc(p.name)}<small style="display:block">${s.all} งาน${shared ? ` · ทำร่วมกัน ${shared}` : ''}<br>ถูกส่งกลับ ${s.redo} ครั้ง</small>${rep.who ? '' : '<u>ดูรายละเอียด</u>'}</span></button>
-    ${figures(s)}<div class="weeks" style="--n:${weeks.length}">${weeks.map(w => `<div><small>${weekLabel(w, bounds)}</small><span>${
+    ${figures(s, attendance(p.email, meets))}<div class="weeks" style="--n:${weeks.length}">${weeks.map(w => `<div><small>${weekLabel(w, bounds)}</small><span>${
       dueIn(list, ...w).sort((a, b) => a.dueAt - b.dueAt).map(t => `<button class="sq ${outcome(t)}" data-goto="${esc(t.id)}" title="${esc(t.title)} · ${OUT[outcome(t)][1]}" aria-label="${esc(t.title)} ${OUT[outcome(t)][1]}">${OUT[outcome(t)][0]}</button>`).join('')}</span></div>`).join('')}</div></section>`;
 }
 const SORTS = { title: ['งาน', t => t.title], who: ['คนทำ', who], due: ['กำหนดส่ง', t => t.dueAt], sent: ['ส่งครั้งแรก', t => firstSent(t) ? firstSent(t) - t.dueAt : 1e15], redo: ['ส่งกลับ', redos], state: ['สถานะ', t => COLS.findIndex(c => c[0] === colOf(t))] };
@@ -1494,15 +1499,51 @@ function taskTable(list) {
         <h4>ประวัติการส่ง</h4>${rounds(t).length ? `<ol>${rounds(t).map(r => `<li>ส่ง ${taskStamp(r.at)}${r.by && t.people.length > 1 ? ' โดย ' + esc(r.by) : ''}<br>${r.ok === undefined ? 'รอตรวจ' : (r.ok ? 'ผ่าน ' : 'ส่งกลับให้แก้ ') + taskStamp(r.reviewedAt)}</li>`).join('')}</ol>` : '<p>ยังไม่ส่ง</p>'}</section></div></td></tr>` : ''}`;
   }).join('')}</tbody></table></div>`;
 }
-function calendar(list, bounds) {
+function calendar(list, bounds, meets) {
   const [a, b] = bounds, picked = (x, y) => rep.from === x && rep.to === y;
-  const item = t => `<div class="it">${sq(t)}<span>${esc(t.title)}</span></div>`;
+  const item = t => `<div class="it">${t.topic ? '<i class="sq meet" title="ประชุม">●</i>' : sq(t)}<span>${esc(t.topic || t.title)}</span></div>`;
   return `<div class="cal">${['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา', 'ทั้งสัปดาห์'].map(d => `<b>${d}</b>`).join('')}${weeksOf(bounds).map(([w, end]) => {
     const s = stats(dueIn(list, w, end));
-    return [0, 1, 2, 3, 4, 5, 6].map(i => { const d = plusDays(w, i), next = plusDays(d, 1), day = dueIn(list, d, next);
-      return `<button class="${d < a || d >= b ? 'out' : ''} ${d === dayStart(Date.now()) ? 'today' : ''}" data-from="${d}" data-to="${next}" aria-pressed="${picked(d, next)}" aria-label="${shortDay(d)} ${day.length} งาน"><span class="d">${new Date(d).getDate()}</span><div class="items">${day.slice(0, 3).map(item).join('')}</div>${day.length > 3 ? `<span>อีก ${day.length - 3}</span>` : ''}</button>`; }).join('') +
+    return [0, 1, 2, 3, 4, 5, 6].map(i => { const d = plusDays(w, i), next = plusDays(d, 1), tasks = dueIn(list, d, next), met = meetIn(meets, d, next).filter(m => !m.cancelled), day = [...met, ...tasks];
+      return `<button class="${d < a || d >= b ? 'out' : ''} ${d === dayStart(Date.now()) ? 'today' : ''}" data-from="${d}" data-to="${next}" aria-pressed="${picked(d, next)}" aria-label="${shortDay(d)} ${tasks.length} งาน ประชุม ${met.length} ครั้ง"><span class="d">${new Date(d).getDate()}</span><div class="items">${day.slice(0, 3).map(item).join('')}</div>${day.length > 3 ? `<span>อีก ${day.length - 3}</span>` : ''}</button>`; }).join('') +
       `<button class="wk" data-from="${w}" data-to="${end}" aria-pressed="${picked(w, end)}"><b>${s.all ? `${s.onTime}/${s.due}` : '–'}</b><small>${s.all ? 'ตรงเวลา' : 'ไม่มีงาน'}</small></button>`;
   }).join('')}</div>`;
+}
+// ----- meetings in the report -----
+let meetings = []; // from the server each time the report opens
+async function loadMeetings() {
+  const r = await fetch(apiUrl('/meetings')).catch(() => null);
+  if (r?.ok) { meetings = await r.json(); if ($('reportDlg').open) drawReport(); }
+}
+const meetIn = (list, a, b) => list.filter(m => m.when >= a && m.when < b);
+const metFor = m => m.cancelled ? 0 : Math.max(0, (m.present ? m.lastSeen : m.ended) - m.when); // until the last person left, not until someone pressed "end"
+const known = m => !m.cancelled && !!m.present; // attendance is recorded from this version on
+const msOf = (m, email) => m.present?.find(p => p.email === email)?.ms || 0;
+const came = (m, email) => msOf(m, email) >= Math.min(6e4, metFor(m) / 2) && msOf(m, email) > 0; // walking in and straight out does not count
+const meetPeople = m => [...new Map([...(m.invited || []), ...(m.present || [])].map(p => [p.email, p])).values()];
+const attendance = (email, list) => { const asked = list.filter(m => known(m) && metFor(m) && meetPeople(m).some(p => p.email === email)); return [asked.filter(m => came(m, email)).length, asked.length]; };
+const heldText = m => m.cancelled ? 'ยกเลิก' : metFor(m) ? leftText(metFor(m)) : 'ไม่มีใครเข้า';
+function meetSummary(list) {
+  const held = list.filter(m => !m.cancelled), off = list.length - held.length, all = held.reduce((n, m) => n + metFor(m), 0), topics = new Map();
+  for (const m of held) { const k = m.topic.trim().toLowerCase(), t = topics.get(k) || { name: m.topic.trim(), n: 0, ms: 0 }; t.n++; t.ms += metFor(m); topics.set(k, t); }
+  const asked = held.filter(m => known(m) && metFor(m)).flatMap(m => meetPeople(m).filter(p => !rep.who || p.email === rep.who).map(p => came(m, p.email)));
+  return `<dl class="figs meetFigs"><div><dt>ประชุมแล้ว</dt><dd>${held.length} ครั้ง<small>${topics.size} เรื่อง</small></dd></div>
+    <div><dt>รวมเวลา</dt><dd>${all ? leftText(all) : '–'}<small>${held.length ? `เฉลี่ยครั้งละ ${all ? leftText(all / held.length) : '–'}` : 'ยังไม่มีข้อมูล'}</small></dd></div>
+    <div><dt>เข้าประชุม</dt><dd>${share(asked.filter(Boolean).length, asked.length, 'คน-ครั้ง')}</dd></div>
+    <div><dt>นัดที่ยกเลิก</dt><dd>${off} ครั้ง</dd></div></dl>
+    ${topics.size ? `<h3>ประชุมเรื่องอะไรบ้าง</h3><ol class="topics">${[...topics.values()].sort((a, b) => b.n - a.n || b.ms - a.ms).map(t => `<li><b>${esc(t.name)}</b><span>${t.n} ครั้ง${t.ms ? ` · รวม ${leftText(t.ms)}` : ''}</span></li>`).join('')}</ol>` : ''}`;
+}
+function meetTable(list) {
+  if (!list.length) return '<p class="none">ไม่มีประชุมในช่วงนี้</p>';
+  return `<div class="rt"><table><thead><tr><th>เรื่อง</th><th>วันเวลา</th><th>นาน</th><th>คนเข้า</th><th>บันทึก</th></tr></thead><tbody>${[...list].sort((a, b) => a.when - b.when).map(m => {
+    const open = rep.meet === m.id, all = meetPeople(m), here = all.filter(p => came(m, p.email));
+    return `<tr data-meet="${esc(m.id)}"><td><button aria-expanded="${open}"><i class="sq meet${m.cancelled ? ' off' : ''}">${m.cancelled ? '×' : '●'}</i><span>${esc(m.topic)}</span></button></td>
+      <td class="n">${shortDay(m.when)}<small>${taskTime.format(m.when)}</small></td><td class="n">${heldText(m)}</td>
+      <td class="n">${known(m) ? `<span class="faces">${all.map(p => `<span class="${here.includes(p) ? '' : 'away'}" title="${esc(p.name)}${here.includes(p) ? '' : ' ไม่ได้เข้า'}">${face(p.char, p.name)}</span>`).join('')}</span><small>${here.length} จาก ${all.length} คน</small>` : '–'}</td>
+      <td class="n">${m.notes.length || '–'}</td></tr>${open ? `<tr class="more"><td colspan="5"><div><section><h4>คนเข้าประชุม</h4>${m.cancelled ? '<p>นัดนี้ถูกแทนที่ด้วยนัดใหม่ก่อนเริ่ม</p>' : !known(m) ? '<p>ประชุมก่อนเริ่มเก็บข้อมูลคนเข้า</p>' :
+        `<ul class="came">${all.map(p => `<li>${face(p.char, p.name)}<span>${esc(p.name)}<small>${here.includes(p) ? `อยู่ในห้อง ${leftText(msOf(m, p.email))}` : msOf(m, p.email) ? 'แวะเข้ามาไม่ถึง 1 นาที' : 'ไม่ได้เข้า'}</small></span></li>`).join('')}</ul>`}</section>
+        <section><h4>บันทึกประชุม</h4>${m.notes.map(n => `<p><b>${esc(n.name)}</b></p><p style="white-space:pre-wrap;margin-bottom:10px">${esc(n.text)}</p>`).join('') || '<p>ไม่มีใครจดบันทึก</p>'}</section></div></td></tr>` : ''}`;
+  }).join('')}</tbody></table></div>`;
 }
 function drawReport() {
   const bounds = monthBounds(), people = new Map(teamPeople.filter(p => !p.lead && p.status === 'approved').map(p => [p.email, p]));
@@ -1510,26 +1551,28 @@ function drawReport() {
   if (rep.who && !people.has(rep.who)) rep.who = null;
   const mine = email => t => t.people.some(p => p.email === email), all = rep.who ? dailyTasks.filter(mine(rep.who)) : dailyTasks, list = dueIn(all, ...bounds);
   $('repMonth').querySelector('b').textContent = new Date(bounds[0]).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
-  $('repTabs').innerHTML = [['people', 'ตามคน'], ['tasks', 'ตามงาน'], ['cal', 'ตามวัน']].map(([k, label]) => `<button data-tab="${k}" aria-pressed="${rep.tab === k}">${label}</button>`).join('') +
+  $('repTabs').innerHTML = [['people', 'ตามคน'], ['tasks', 'ตามงาน'], ['cal', 'ตามวัน'], ['meet', 'ประชุม']].map(([k, label]) => `<button data-tab="${k}" aria-pressed="${rep.tab === k}">${label}</button>`).join('') +
     `<div id="repWho"><button data-who="" aria-pressed="${!rep.who}">ทุกคน</button>${[...people].map(([email, p]) => `<button data-who="${esc(email)}" aria-pressed="${rep.who === email}" aria-label="${esc(p.name)}" title="${esc(p.name)}">${face(p.char, p.name)}</button>`).join('')}</div>`;
+  const allMeets = rep.who ? meetings.filter(m => meetPeople(m).some(p => p.email === rep.who)) : meetings, meets = meetIn(allMeets, ...bounds), held = meets.filter(m => !m.cancelled);
   const s = stats(list), one = people.get(rep.who);
-  const sum = `<div class="repSum"><p><b>${one ? esc(one.name) : 'ทั้งทีม'}</b> ${s.all} งาน · ส่งแล้ว ${s.sent} · ตรงเวลา ${s.onTime} จาก ${s.due} · ผ่านรอบแรก ${s.first} จาก ${s.reviewed} · ส่งกลับ ${s.redo} ครั้ง</p>
-    <div class="key">${Object.entries(OUT).map(([k, [g, label]]) => `<span><i class="sq ${k}">${g}</i>${label}</span>`).join('')}</div></div>`;
+  const sum = `<div class="repSum"><p><b>${one ? esc(one.name) : 'ทั้งทีม'}</b> ${s.all} งาน · ส่งแล้ว ${s.sent} · ตรงเวลา ${s.onTime} จาก ${s.due} · ผ่านรอบแรก ${s.first} จาก ${s.reviewed} · ส่งกลับ ${s.redo} ครั้ง<br>ประชุม ${held.length} ครั้ง${held.length ? ` · รวม ${leftText(held.reduce((n, m) => n + metFor(m), 0))}` : ''}</p>
+    <div class="key">${Object.entries(OUT).map(([k, [g, label]]) => `<span><i class="sq ${k}">${g}</i>${label}</span>`).join('')}<span><i class="sq meet">●</i>ประชุม</span></div></div>`;
   let body;
-  if (rep.tab === 'people') body = (one ? [one] : [...people.values()]).map(p => personRow({ ...p }, list.filter(mine(p.email)), bounds)).join('') + (one ? `<h3>งานทั้งหมดของ${esc(one.name)}</h3>${taskTable(list)}` : '');
+  if (rep.tab === 'people') body = (one ? [one] : [...people.values()]).map(p => personRow({ ...p }, list.filter(mine(p.email)), bounds, meets)).join('') + (one ? `<h3>งานทั้งหมดของ${esc(one.name)}</h3>${taskTable(list)}` : '');
   else if (rep.tab === 'tasks') {
     const tests = { all: ['ทั้งหมด', () => true], ok: ['ตรงเวลา', t => outcome(t) === 'ok'], late: ['ส่งช้า', t => outcome(t) === 'late'], wait: ['ยังไม่ส่ง', t => !firstSent(t)], review: ['รอตรวจ', t => colOf(t) === 'review'], redo: ['เคยส่งกลับ', redos] };
     body = `<div class="chips">${Object.entries(tests).map(([k, [label, f]]) => `<button class="px" data-status="${k}" aria-pressed="${rep.status === k}">${label} ${list.filter(f).length}</button>`).join('')}</div>${taskTable(list.filter(tests[rep.status][1]))}`;
-  } else {
+  } else if (rep.tab === 'meet') body = meetSummary(meets) + `<h3>ประชุมทั้งหมด</h3>${meetTable(meets)}`;
+  else {
     if (rep.from < monday(bounds[0]) || rep.from >= bounds[1]) { rep.from = monday(rep.month ? bounds[0] : Date.now()); rep.to = plusDays(rep.from, 7); }
     const last = plusDays(rep.to, -1), label = last === rep.from ? taskDay.format(rep.from) : `${shortDay(rep.from)} – ${shortDay(last)}`;
-    body = calendar(all, bounds) + `<h3>${label}</h3>${taskTable(dueIn(all, rep.from, rep.to))}`;
+    body = calendar(all, bounds, allMeets) + `<h3>${label}</h3>${taskTable(dueIn(all, rep.from, rep.to))}${meetIn(allMeets, rep.from, rep.to).length ? `<h3>ประชุม</h3>${meetTable(meetIn(allMeets, rep.from, rep.to))}` : ''}`;
   }
   $('repPage').innerHTML = sum + body;
 }
-$('reportBtn').onclick = () => { rep.month = 0; rep.who = rep.open = null; refreshTeam(); drawReport(); $('reportDlg').showModal(); };
+$('reportBtn').onclick = () => { rep.month = 0; rep.who = rep.open = null; refreshTeam(); drawReport(); $('reportDlg').showModal(); loadMeetings(); };
 $('reportDlg').onclick = e => {
-  const b = e.target.closest('[data-month],[data-tab],[data-who],[data-goto],[data-sort],[data-status],[data-from],[data-task]'); if (!b) return;
+  const b = e.target.closest('[data-month],[data-tab],[data-who],[data-goto],[data-sort],[data-status],[data-from],[data-task],[data-meet]'); if (!b) return;
   const d = b.dataset, was = Object.keys(d).map(k => `[data-${k}="${CSS.escape(d[k])}"]`).join('');
   let top = true;
   if (d.month) rep.month += +d.month;
@@ -1541,6 +1584,7 @@ $('reportDlg').onclick = e => {
     if (d.sort) { rep.dir = rep.sort === d.sort ? -rep.dir : 1; rep.sort = d.sort; }
     else if (d.status) rep.status = d.status;
     else if (d.from) { rep.from = +d.from; rep.to = +d.to; }
+    else if (d.meet) rep.meet = rep.meet === d.meet ? null : d.meet;
     else rep.open = rep.open === d.task ? null : d.task;
   }
   drawReport();
@@ -1893,6 +1937,7 @@ function onMeeting({ meeting: m, event, topic }, liveEvent = false) {
   meeting = m;
   if (!me) return;
   if (event === 'end') {
+    if ($('reportDlg').open) loadMeetings();
     if (was?.live) { clearTimeout(noteTimer); $('notesText').value = ''; $('notesState').textContent = ''; }
     if (was && involved(was)) toast(`✅ จบประชุม "${topic}" แล้ว${was.live ? ' · บันทึกเก็บไว้ใน 📚 บันทึกประชุม' : ''}`, '#2bb3a3');
     return;

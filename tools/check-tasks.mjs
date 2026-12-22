@@ -130,6 +130,26 @@ try {
   assert.deepEqual(thread.msgs.map(m => [m.text, m.mine]), [['ติดปัญหาอยู่', false], ['เล่ามาเลย', true]]);
   assert.ok(thread.theirs >= thread.msgs[1].at, 'the lead sees it was read');
   assert.ok(!JSON.stringify(letters(member)).includes('@'), 'no emails for members');
+
+  // meetings: who was asked, who came and for how long; the lead's eyes only
+  const meetings = async role => (await fetch(`${base}/meetings?testPlayer=${role}`)).json();
+  const invite = topic => lead.send('schedule', { topic, when: Date.now() + H, attendees: ['designer', 'bear'] });
+  assert.equal(await invite('ยกเลิก'), 204);
+  assert.equal(await invite('วางแผน'), 204);
+  assert.equal(await invite('วางแผน'), 204, 'moved, not cancelled');
+  assert.equal(await lead.send('schedule', { topic: 'วางแผน', when: Date.now() - 1, attendees: ['designer', 'bear'] }), 204);
+  await member.send('move', { x: 34 * 32, y: 7 * 32, dir: 'down', moving: false });
+  await mate.send('move', { x: 5 * 32, y: 7 * 32, dir: 'down', moving: false });
+  await wait(2200);
+  assert.ok(!JSON.stringify(member.seen.filter(m => m.type === 'meeting')).includes('@'), 'no emails for members');
+  assert.equal(await lead.send('end', {}), 204);
+  const [held, cancelled, ...older] = await meetings('lead');
+  assert.equal(older.length, 0);
+  assert.deepEqual([held.topic, cancelled.topic, cancelled.cancelled], ['วางแผน', 'ยกเลิก', true]);
+  assert.deepEqual(held.invited.map(p => p.char).sort(), ['bear', 'designer', 'lead']);
+  assert.deepEqual(held.present.map(p => p.email), [first]);
+  assert.ok(held.present[0].ms > 900 && held.present[0].ms < 3000);
+  assert.deepEqual((await meetings('member')).map(m => Object.keys(m).join()), ['id,topic,when,ended,notes']);
   console.log('Task limit, shared tasks, steps and due-soon alert OK');
 } finally { srv.kill(); rmSync(dir, { recursive: true, force: true }); }
 process.exit(0);

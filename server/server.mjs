@@ -124,12 +124,27 @@ async function login({ access_token }) {
 const clients = new Map(); // tab id -> { res, user, player }
 // ponytail: one meeting at a time, kept in a JSON file so a restart doesn't lose it
 let meeting = fs.existsSync(MEETING_FILE) ? JSON.parse(fs.readFileSync(MEETING_FILE)) : null;
-const saveMeeting = () => meeting ? fs.writeFileSync(MEETING_FILE, JSON.stringify(meeting)) : fs.rmSync(MEETING_FILE, { force: true });
+// who has been in the room while it is live: { email: { name, char, ms } }. For the lead's report only, so it is never sent with the meeting
+let present = meeting?.present || {}, lastSeen = meeting?.lastSeen || 0;
+if (meeting) { delete meeting.present; delete meeting.lastSeen; }
+const inMeetingRoom = p => p.x >= 32 * 32 && p.x < 46 * 32 && p.y >= 2 * 32 && p.y < 12 * 32; // the room's tiles in app/index.html (32,2 · 14x10)
+const saveMeeting = () => meeting ? fs.writeFileSync(MEETING_FILE, JSON.stringify({ ...meeting, present, lastSeen })) : fs.rmSync(MEETING_FILE, { force: true });
 // meeting notes: each person's own notes while the meeting is live; filed into history when it ends
 const NOTES_FILE = here('notes.json'), HISTORY_FILE = here('meetings.json');
 let notes = fs.existsSync(NOTES_FILE) ? JSON.parse(fs.readFileSync(NOTES_FILE, 'utf8')) : {};
 let history = fs.existsSync(HISTORY_FILE) ? JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8')) : [];
 function writeAtomic(file, data) { fs.writeFileSync(file + '.tmp', JSON.stringify(data), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); }
+// a meeting goes into history when it ends, or as cancelled when another one takes its place before it started
+function fileMeeting() {
+  const all = users(), entry = { id: crypto.randomUUID(), topic: meeting.topic, when: meeting.when, ended: Date.now(),
+    invited: Object.entries(all).filter(([, u]) => u.lead || statusOf(u) === 'approved' && meeting.attendees.includes(u.char)).map(([email, u]) => ({ email, name: u.displayName || u.name, char: u.char || (u.lead ? 'lead' : undefined) })),
+    ...(meeting.live ? { present: Object.entries(present).map(([email, p]) => ({ email, ...p })), lastSeen } : { cancelled: true }),
+    notes: meeting.live ? Object.values(notes).filter(n => n.text.trim()) : [] };
+  const next = [entry, ...history];
+  try { writeAtomic(HISTORY_FILE, next); } catch (err) { console.error('Saving meeting history failed:', err.message); return [503, 'บันทึกประวัติประชุมไม่สำเร็จ']; }
+  history = next;
+  if (meeting.live) { notes = {}; fs.rmSync(NOTES_FILE, { force: true }); }
+}
 // private letters between the lead and one member: { member email: { msgs: [{ at, lead, text }], seen: { lead, member } } }
 const MAIL_FILE = here('mail.json');
 let mail = fs.existsSync(MAIL_FILE) ? JSON.parse(fs.readFileSync(MAIL_FILE, 'utf8')) : {};
@@ -386,7 +401,10 @@ const handlers = {
   schedule(id, c, { topic, when, attendees }) {
     if (!c.user.lead) return [403];
     if (!Number.isFinite(when) || !Array.isArray(attendees)) return [400];
-    meeting = { topic: String(topic).slice(0, 80) || 'ประชุมทีม', when, created: Date.now(), organizer: 'lead',
+    topic = String(topic).slice(0, 80) || 'ประชุมทีม';
+    if (meeting && (meeting.live || meeting.topic !== topic)) { const failed = fileMeeting(); if (failed) return failed; } // the same topic again just moves it
+    present = {}; lastSeen = 0;
+    meeting = { topic, when, created: Date.now(), organizer: 'lead',
                 attendees: attendees.filter(a => CHARS.includes(a) && a !== 'lead'), warned: false, live: false };
     saveMeeting();
     broadcast({ type: 'meeting', meeting, event: 'invite' });
@@ -394,12 +412,7 @@ const handlers = {
   end(id, c) {
     if (!c.user.lead || !meeting) return [403];
     const topic = meeting.topic;
-    if (meeting.live) {
-      history = [{ id: crypto.randomUUID(), topic, when: meeting.when, ended: Date.now(),
-        notes: Object.values(notes).filter(n => n.text.trim()) }, ...history];
-      try { writeAtomic(HISTORY_FILE, history); } catch (err) { console.error('Saving meeting history failed:', err.message); return [503, 'บันทึกประวัติประชุมไม่สำเร็จ']; }
-      notes = {}; fs.rmSync(NOTES_FILE, { force: true });
-    }
+    const failed = fileMeeting(); if (failed) return failed;
     meeting = null; saveMeeting();
     broadcast({ type: 'meeting', meeting: null, event: 'end', topic });
   },
@@ -428,7 +441,15 @@ setInterval(() => {
 }, 5000);
 
 // meeting clock: reminder one minute before, then "it's time"
+let counted = Date.now(), lastSaved = 0;
 setInterval(() => {
+  const now = Date.now(), passed = Math.min(now - counted, 2000); counted = now; // a laptop waking up is not attendance
+  if (meeting?.live) for (const { player, user } of clients.values()) if (player && inMeetingRoom(player)) {
+    const first = !present[user.email];
+    present[user.email] = { name: user.name, char: player.char, ms: (present[user.email]?.ms || 0) + passed };
+    if (first || now - lastSaved > 15000) { lastSaved = now; lastSeen = now; saveMeeting(); } // a restart in the middle keeps the count
+    lastSeen = now;
+  }
   if (!meeting || meeting.live) return;
   const left = meeting.when - Date.now();
   if (!meeting.warned && left <= 60000 && meeting.when - meeting.created > 60000) {
@@ -486,7 +507,8 @@ http.createServer(async (req, res) => {
 
   if (url.pathname === '/meetings') { // the team's meeting history, newest first
     const u = userFrom(req, url);
-    return u && (u.lead || u.status === 'approved') ? json(res, 200, history) : json(res, 401);
+    return u && (u.lead || u.status === 'approved') ? json(res, 200, u.lead ? history : // who came, and what was cancelled, is for the lead's report
+      history.filter(m => !m.cancelled).map(({ id, topic, when, ended, notes }) => ({ id, topic, when, ended, notes }))) : json(res, 401);
   }
   if (url.pathname === '/events') {
     const user = userFrom(req, url);
