@@ -52,6 +52,20 @@
     box-shadow: inset 0 3px #f2bd9b, inset 0 -4px #bd7159, 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 0 14px 0 -2px #0004; }
   #tasksDlg[open] { display: flex; flex-direction: column; gap: 10px; }
   #tasksDlg > header { display: flex; align-items: center; gap: 10px; }
+  #tasksDlg { --ok: #00897a; --late: #c9403a; --open: #8f7b74; }
+  #planBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; } #planBar[hidden], #plan[hidden], #taskCols[hidden] { display: none; } #planBar [aria-pressed=true] { background: #f9d65c; } #planBar b { min-width: 150px; text-align: center; } #planBar .nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  #plan { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 16px; font-size: 13px; background: #fff4e8; box-shadow: inset 0 0 0 3px #92504a; scrollbar-width: thin; } #plan .figs { padding: 14px 0; } #plan h3 { margin: 18px 0 8px; font-size: 14px; }
+  .wk7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; } .wk7 > section { min-height: 190px; display: flex; flex-direction: column; gap: 5px; padding: 6px; background: #fbe8d6; } .wk7 > .today { background: #ffe9a8; }
+  .wk7 h4 { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: 13px; } .wk7 h4 button { width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 0; background: none; color: #186e68; font-size: 19px; line-height: 1; } .wk7 h4 button:hover { background: #fff4e8; }
+  .plan1 { display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 6px; border-radius: 0; background: #fff4e8; color: inherit; text-align: left; font-size: 12.5px; line-height: 1.35; box-shadow: inset 0 -2px #ecd5c4; } .plan1:hover { background: #fff; } .plan1 .sq { width: 16px; height: 16px; font-size: 10px; } .plan1 span { min-width: 0; overflow-wrap: anywhere; font-weight: 650; } .plan1 small { display: block; font-weight: 400; color: #5e4a52; }
+  .late1 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; } .late1 .plan1 { background: #ffe1dc; }
+  /* the month's evaluation, under each person's numbers */
+  .ev { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0 0 18px; padding: 14px 0 18px; border: 0; border-bottom: 2px solid #ecd5c4; } .ev .lv { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .ev .lv small { margin-left: auto; color: #5e4a52; }
+  .ev .lv label { position: relative; padding: 5px 12px; font-weight: 650; background: #f5dfcf; cursor: pointer; } .ev .lv input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; } .ev .lv label:has(:checked) { background: #186e68; color: #fff; } .ev .lv label:has(:focus-visible) { outline: 3px solid #2f6fe0; outline-offset: 2px; }
+  .ev > label { display: grid; gap: 4px; font-weight: 650; } .ev textarea { box-sizing: border-box; width: 100%; min-height: 64px; padding: 7px 9px; border: 0; border-radius: 0; font: 13px/1.5 system-ui; color: inherit; background: #f8e6d5; box-shadow: inset 0 0 0 2px #d9c3b2; resize: vertical; }
+  .cmp { padding: 10px 0 0; color: #5e4a52; } .pRow:has(+ .cmp) { border-bottom: 0; padding-bottom: 4px; }
+  @media (max-width: 720px) { .wk7 { grid-template-columns: 1fr; } .wk7 > section { min-height: 0; } .ev { grid-template-columns: 1fr; } #planBar .nav { margin-left: 0; width: 100%; justify-content: center; } }
+  #tasksDlg.lead h2 { margin-right: 8px; } #boardTabs { display: flex; gap: 6px; margin-right: auto; } #boardTabs [aria-pressed=true] { background: #f9d65c; } @media (max-width: 720px) { #tasksDlg.lead > header { flex-wrap: wrap; } #boardTabs { order: 3; width: 100%; } }
   #tasksDlg h2 { margin: 0 auto 0 4px; font-size: 19px; }
   .px { border-radius: 0; font-weight: 650; color: var(--ink); background: #fff4e8; margin: 2px; min-height: 32px; box-shadow: inset 0 -3px #0002, 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink); }
   .px:hover { filter: brightness(1.05); }
@@ -138,6 +152,25 @@
   #reportBtn[hidden], #reviewBtn[hidden], #mailHead[hidden] { display: none; }
   @keyframes nudge { 0%, 60%, 100% { margin-top: 0; } 80% { margin-top: -5px; } }
   @media (prefers-reduced-motion: reduce) { #reviewBtn, #mailHead { animation: none; } }
+
+  #c { touch-action: none; cursor: grab; } #c.drag { cursor: grabbing; } #c.who { cursor: context-menu; }
+  #mapMarkers { pointer-events: auto; cursor: pointer; }
+  #recenter { --ink: #3a2530; z-index: 2; position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); margin: 0; } @media (max-width: 700px) { #recenter { bottom: 206px; } } /* clear of the joystick and the phone */
+  /* right-click a character: the menu spins out of the middle of the body */
+  #ring { position: absolute; z-index: 4; width: 0; height: 0; outline: none; --r: 104px; } #ring.few { --r: 80px; }
+  #ring::before, #ring::after { content: ''; position: absolute; left: calc(0px - var(--r)); top: calc(0px - var(--r)); width: calc(var(--r) * 2); height: calc(var(--r) * 2); box-sizing: border-box; border-radius: 50%; pointer-events: none; }
+  #ring::before { border: 3px dashed #fff4e8b0; animation: ringIn .45s cubic-bezier(.2, 1.3, .4, 1) backwards, ringTurn 24s linear infinite; }
+  #ring::after { border: 10px solid #ffe9a8; animation: ringBurst .5s ease-out both; }
+  #ring button { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; margin: 0; padding: 0; display: grid; place-items: center; border-radius: 0; background: #fff4e8; color: var(--ink, #3a2530); box-shadow: inset 0 -4px #ecd5c4, 0 -3px #3a2530, 0 3px #3a2530, -3px 0 #3a2530, 3px 0 #3a2530, 0 9px 0 -2px #0004;
+    transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(0deg - var(--a))); animation: ringItem .42s cubic-bezier(.2, 1.35, .4, 1) var(--d) backwards; }
+  #ring button img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+  #ring button span { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); padding: 1px 7px; background: #3a2530; color: #fff4e8; font-size: 12px; font-weight: 650; line-height: 1.5; white-space: nowrap; }
+  #ring button:hover, #ring button:focus-visible { background: #ffe9a8; z-index: 1; } #ring button:hover span, #ring button:focus-visible span { background: #186e68; } #ring button:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 4px; }
+  #ring.out { pointer-events: none; } #ring.out button { animation: ringItem .16s ease-in reverse both; } #ring.out::before, #ring.out::after { animation: none; opacity: 0; }
+  @keyframes ringItem { from { transform: rotate(calc(var(--a) - 160deg)) translateX(0) rotate(calc(160deg - var(--a))) scale(0); } }
+  @keyframes ringIn { from { transform: scale(0) rotate(-120deg); } } @keyframes ringTurn { to { rotate: 360deg; } }
+  @keyframes ringBurst { from { transform: scale(0); opacity: 1; } to { transform: scale(1.25); opacity: 0; border-width: 1px; } }
+  @media (prefers-reduced-motion: reduce) { #ring button, #ring::before, #ring::after, #ring.out button { animation: none; } #ring::after { display: none; } }
 
   /* the phone lies beside the minimap, always in view: tap it to chat */
   #mailBtn { position: absolute; right: calc(clamp(104px, 29vw, 176px) + 18px); bottom: calc(100% + 8px); display: grid; justify-items: center; padding: 0; background: none; border-radius: 0; color: var(--ink, #3a2530); transition: transform .12s ease; }
@@ -376,6 +409,8 @@
     <button id="reportBtn" hidden><img src="../assets/ui/icons/report.png" alt="">รีพอร์ตทีม</button>
     <div id="heads"><button id="reviewBtn" hidden><img src="../assets/ui/icons/submitted.png" alt=""><b></b></button><button id="mailHead" hidden><img src="../assets/ui/icons/chat.png" alt=""><b></b></button></div>
     <div id="postits" hidden></div>
+    <div id="ring" role="menu" tabindex="-1" hidden></div>
+    <button id="recenter" class="px" hidden>กลับมาที่ตัวเอง</button>
     <div id="screenView" class="hud" hidden>
       <header><span id="screenTabs"></span><button id="screenMin" title="พับ/กาง">–</button><button id="screenFull" title="เต็มจอ">⛶</button></header>
       <video id="screenVideo" autoplay playsinline muted></video>
@@ -450,11 +485,14 @@
 </dialog>
 <dialog id="tasksDlg" aria-labelledby="tasksTitle">
   <header><h2 id="tasksTitle">งานของฉัน</h2>
+    <div id="boardTabs" hidden></div>
     <button id="composeBtn" class="px go" hidden>+ โพสต์งาน</button>
     <button class="px" onclick="this.closest('dialog').close()">ปิด</button></header>
   <p id="taskError" role="alert"></p>
   <ul id="mates" aria-label="ลากการ์ดงานมาใส่คนที่จะให้ทำ" hidden></ul>
+  <div id="planBar" hidden></div>
   <div id="taskCols"></div>
+  <div id="plan" hidden></div>
 </dialog>
 
 <dialog id="composeDlg" aria-label="โพสต์งาน">
@@ -553,7 +591,7 @@
 
 <script>
 // ponytail: plain canvas; the world art, maps and furniture match demo/walk.html (offline demo)
-const FW = 48, FH = 64, TILE = 32, SPEED = 70; // px per second
+const FW = 48, FH = 64, TILE = 32, SPEED = 130; // px per second
 const DIRS = { down: 0, left: 1, right: 2, up: 3 };      // sheet row order
 const IDLE = [0, 1], WALK = [2, 3, 4, 5];               // sheet columns
 const ASSETS = '../assets';
@@ -770,11 +808,15 @@ function person(p) {
 }
 
 let account = null; // { name, lead } of whoever signed in on this browser
-let es = null;
+let es = null, offline = false;
 function connect() {
   es = new EventSource(apiUrl(`/events?id=${myId}`));
   es.onmessage = onEvent;
-  es.onerror = () => { if (me) toast('⚠️ หลุดจากเซิร์ฟเวอร์ กำลังต่อใหม่… (ถ้าไม่หาย ให้รีเฟรชหน้า)', '#f2668b'); };
+  es.onerror = () => {
+    if (me && !offline) toast('⚠️ หลุดจากเซิร์ฟเวอร์ กำลังต่อใหม่ให้…', '#f2668b');
+    offline = true;
+    if (es.readyState === 2) setTimeout(connect, 3000); // the browser gives up for good on an error page (server restarting behind nginx)
+  };
 }
 function onEvent(e) {
   const m = JSON.parse(e.data);
@@ -787,6 +829,8 @@ function onEvent(e) {
     mail.clear(); for (const t of m.mail || []) mail.set(t.with, t);
     drawMail();
     renderPicks();
+    if (me) rejoin();
+    offline = false;
   }
   if (m.type === 'join') { others.set(m.player.id, person(m.player)); renderPicks(); }
   if (m.type === 'doing') { // our own can arrive just before `me` exists (sent while joining)
@@ -795,7 +839,7 @@ function onEvent(e) {
   }
   if (m.type === 'mail') onMail(m.thread, m.fresh);
   if (m.type === 'mic') { const p = others.get(m.id); if (p) p.mic = m.state; }
-  if (m.type === 'leave') { others.delete(m.id); hangUp(m.id); renderPicks(); }
+  if (m.type === 'leave') { others.delete(m.id); hangUp(m.id); silentSince.delete(m.id); early.clear(); renderPicks(); }
   if (m.type === 'rename') {
     const player = m.id === myId ? me : others.get(m.id);
     if (player) player.name = m.name;
@@ -826,7 +870,15 @@ function onEvent(e) {
   if (m.type === 'request') { toast(`🙋 ${m.name} ขอเข้าทีม`, '#f2668b', ['ดูคำขอ', () => $('teamBtn').click()]); refreshTeam(); }
   if (m.type === 'team') refreshTeam();
 }
-// ponytail: a reconnect gets a fresh EventSource session but the old id is gone server-side; refresh rejoins
+// the server forgot us (it restarted, or the line dropped): walk back in where we stand and dial everyone again
+async function rejoin() {
+  for (const id of [...peers.keys()]) hangUp(id);
+  const r = await send('join', { char: me.char }).catch(() => null);
+  if (!r?.ok) return toast('⚠️ กลับเข้าออฟฟิศไม่ได้ ลองรีเฟรชหน้า', '#f2668b');
+  sentState = ''; sentMic = 0; sendMove(true);
+  for (const id of others.keys()) call(id);
+  toast('✅ กลับมาเชื่อมต่อแล้ว', '#2bb3a3');
+}
 
 // ---------- lobby ----------
 function signedIn(u) {
@@ -955,6 +1007,7 @@ function enableGameAudio() {
   for (const p of peers.values()) p.audio.play().catch(() => {});
 }
 addEventListener('click', enableGameAudio);
+addEventListener('pointerup', enableGameAudio); // dragging the joystick is not a click
 addEventListener('keydown', enableGameAudio);
 // notes save themselves a moment after you stop typing
 let noteTimer;
@@ -1044,12 +1097,13 @@ $('picks').onclick = async e => {
   $('joy').hidden = !matchMedia('(pointer: coarse)').matches;
   $('schedule').hidden = !account.lead;
   $('teamBtn').hidden = !account.lead;
-  updateTasks([...dailyTasks, ...pile]);
+  updateTasks(allTasks());
   drawMail();
   refreshTeam();
   drawMicBtn();
   if (!mic) toast(window.isSecureContext ? '🔇 ไม่ได้อนุญาตไมโครโฟน: ฟังได้อย่างเดียว' : '🔇 ไมค์ใช้ได้เฉพาะลิงก์ https: ตอนนี้ฟังได้อย่างเดียว', '#e0a800');
   for (const id of others.keys()) call(id); // the newcomer dials everyone already here
+  if (!localStorage.moveTip) { localStorage.moveTip = 1; toast(matchMedia('(pointer: coarse)').matches ? '👆 แตะพื้นเพื่อเดินไป · ลากเพื่อเลื่อนดูฉาก · แตะตัวละครเพื่อเปิดเมนู' : '🖱 คลิกพื้นเพื่อเดินไป · ลากเพื่อเลื่อนดูฉาก · คลิกขวาที่ตัวละครเพื่อเปิดเมนู', '#5b8def'); }
   if (meeting && involved(meeting)) onMeeting({ meeting, event: meeting.live ? 'start' : 'invite' });
 };
 
@@ -1083,39 +1137,60 @@ function peer(id) {
   const audio = new Audio(); audio.autoplay = true;
   pc.ontrack = e => {
     if (e.track.kind === 'video') { p.screenStream = new MediaStream([e.track]); return; } // screen share
-    audio.srcObject = e.streams[0] || new MediaStream([e.track]); audio.play().catch(() => {});
+    audio.srcObject = e.streams[0] || new MediaStream([e.track]);
+    audio.play().catch(err => { if (err.name === 'NotAllowedError' && !document.querySelector('[data-unlock]')) toast('🔈 แตะหน้าจอ 1 ครั้งเพื่อเปิดเสียง', '#e0a800').dataset.unlock = ''; });
   };
-  pc.onicecandidate = e => e.candidate && send('signal', { to: id, data: { ice: e.candidate } });
-  const p = { pc, audio, pending: [], sentScreen: null, sharing: false, screenStream: null };
+  pc.onicecandidate = e => e.candidate && send('signal', { to: id, data: { k: p.k, ice: e.candidate } });
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected') silentSince.delete(id); else if (peers.get(id) === p && !silentSince.has(id)) silentSince.set(id, Date.now()); };
+  if (!silentSince.has(id)) silentSince.set(id, Date.now());
+  const p = { pc, audio, k: null, mine: false, at: Date.now(), pending: [], sentScreen: null, sharing: false, screenStream: null };
   peers.set(id, p);
   return p;
 }
 async function call(id) {
-  const { pc } = peer(id);
+  hangUp(id);
+  const p = peer(id), { pc } = p;
+  p.mine = true; p.k = Math.random().toString(36).slice(2); // names this call, so messages from an older one are not mixed in
   pc.addTransceiver(mic?.getAudioTracks()[0] || 'audio', { direction: 'sendrecv', streams: mic ? [mic] : [] });
   pc.addTransceiver('video', { direction: 'sendrecv' }); // empty until someone shares their screen: swapping the track needs no renegotiation
   await pc.setLocalDescription();
-  send('signal', { to: id, data: { sdp: pc.localDescription } });
+  send('signal', { to: id, data: { k: p.k, sdp: pc.localDescription } });
 }
+const silentSince = new Map(); // id -> since when their voice link is down
+const early = new Map(); // call name -> messages that overtook its offer (separate HTTP requests)
 async function onSignal(from, data) {
-  const p = peer(from), { pc } = p;
-  if ('screen' in data) { p.sharing = !!data.screen; return; }
-  if (data.sdp) {
-    await pc.setRemoteDescription(data.sdp);
-    if (data.sdp.type === 'offer') {
-      const t = pc.getTransceivers()[0];
-      if (mic) { await t.sender.replaceTrack(mic.getAudioTracks()[0]); }
+  try {
+    if (data.sdp?.type === 'offer') {
+      const old = peers.get(from);
+      if (old?.mine && !old.pc.remoteDescription && myId < from) return; // both dialled at the same moment: this side's call stands
+      hangUp(from);
+      const p = peer(from), { pc } = p; p.k = data.k;
+      await pc.setRemoteDescription(data.sdp);
+      if (mic) await pc.getTransceivers()[0].sender.replaceTrack(mic.getAudioTracks()[0]);
       for (const x of pc.getTransceivers()) x.direction = 'sendrecv';
       await pc.setLocalDescription();
-      send('signal', { to: from, data: { sdp: pc.localDescription } });
+      send('signal', { to: from, data: { k: p.k, sdp: pc.localDescription } });
+      for (const c of p.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+      const waiting = early.get(data.k) || []; early.delete(data.k);
+      for (const d of waiting) onSignal(from, d);
+      return;
     }
-    // candidates can overtake the offer/answer (separate HTTP requests): apply the ones that waited
-    for (const c of p.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {});
-  } else if (data.ice) {
-    if (pc.remoteDescription) await pc.addIceCandidate(data.ice).catch(() => {});
-    else p.pending.push(data.ice);
-  }
+    const p = peers.get(from);
+    if (!p || p.k !== data.k) { early.set(data.k, [...(early.get(data.k) || []), data]); return; }
+    if ('screen' in data) p.sharing = !!data.screen;
+    else if (data.sdp) {
+      await p.pc.setRemoteDescription(data.sdp);
+      for (const c of p.pending.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
+    } else if (data.ice) {
+      if (p.pc.remoteDescription) await p.pc.addIceCandidate(data.ice).catch(() => {});
+      else p.pending.push(data.ice);
+    }
+  } catch (err) { console.warn('voice link:', err.message); } // the caller redials below
 }
+setInterval(() => { // a call that has not come up, or went down, is dialled again by whoever made it
+  for (const [id, p] of peers) if (p.mine && others.has(id) && p.pc.connectionState !== 'connected' && Date.now() - Math.max(p.at, silentSince.get(id) || 0) > 12000) call(id);
+}, 3000);
+const voiceState = id => !silentSince.has(id) && peers.has(id) ? '' : Date.now() - (silentSince.get(id) ?? Date.now()) > 20000 ? 'ต่อเสียงไม่ติด' : 'กำลังต่อเสียง…';
 function hangUp(id) {
   const p = peers.get(id);
   if (!p) return;
@@ -1145,7 +1220,7 @@ function syncScreen(myRoom) { // called every frame
     if (!video || p.sentScreen === want) continue;
     p.sentScreen = want;
     video.sender.replaceTrack(want).catch(() => {});
-    send('signal', { to: id, data: { screen: !!want } });
+    send('signal', { to: id, data: { k: p.k, screen: !!want } });
   }
   // everyone sharing gets a tab; you watch one at a time
   const sources = !inMeeting ? [] : [
@@ -1245,19 +1320,22 @@ function volume(a, b) {
 
 // ---------- daily tasks ----------
 let teamPeople = []; // the lead's list, for faces on the board
+let ownTasks = [], boardMine = false; // the lead's own tasks, kept apart from the team's: on their own board, never in the report
+const planned = { view: 'week', at: Date.now() }; // how the lead looks at their own tasks: board, week or month
+const allTasks = () => [...dailyTasks, ...pile, ...ownTasks], onBoard = () => boardMine ? ownTasks : dailyTasks;
 let dailyTasks = [], pile = [], taskDraft = null; // pile: posted by the lead, nobody on them yet (lead only)
 const taskDay = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
 const taskTime = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const taskStamp = time => taskDay.format(time) + ' · ' + taskTime.format(time);
 function updateTasks(list, changed) {
-  const before = [...dailyTasks, ...pile].find(t => t.id === changed), after = list.find(t => t.id === changed);
+  const before = allTasks().find(t => t.id === changed), after = list.find(t => t.id === changed);
   const fresh = after && (!before || colOf(before) !== colOf(after)) && changed; // new on the board, or moved column
   if (before && !after && !account.lead) toast(`↩ หัวหน้าเอางาน “${before.title}” กลับแล้ว`, '#f9d65c');
   pile = list.filter(t => !t.people.length);
-  dailyTasks = list.filter(t => t.people.length).sort((a, b) => a.startAt - b.startAt || a.dueAt - b.dueAt);
+  ownTasks = list.filter(t => t.own);
+  dailyTasks = list.filter(t => t.people.length && !t.own).sort((a, b) => a.startAt - b.startAt || a.dueAt - b.dueAt);
   const lead = account.lead;
   const title = lead ? 'จัดการงานทีม' : 'งานของฉัน';
-  $('tasksTitle').textContent = title;
   const open = dailyTasks.filter(t => lead ? t.doneAt && !t.approvedAt : !t.doneAt).length; // lead: waiting for review; member: not done
   $('tasksBtn').setAttribute('aria-label', title);
   $('tasksBadge').hidden = !open; $('tasksBadge').textContent = open;
@@ -1268,7 +1346,7 @@ function updateTasks(list, changed) {
   $('boardBtn').textContent = lead ? '📋 กระดานงานทีม' : '📋 ดูงานของฉัน';
   drawBoard(fresh);
   drawPostits(!before && changed);
-  if ($('reportDlg').open) drawReport();
+  if ($('reportDlg').open && !evalTyping()) drawReport();
   if ($('composeDlg').open) drawWho();
 }
 
@@ -1282,7 +1360,9 @@ const COLS = [
 ];
 const colOf = t => !t.people.length ? 'pile' : t.approvedAt ? 'done' : t.doneAt ? 'review' : t.startedAt ? 'doing' : 'todo';
 // who may move a card where; the server enforces the same rules. [button label, message, payload, primary]
-const movesFor = col => (account.lead
+const movesFor = col => (boardMine
+  ? { todo: { doing: ['เริ่มงาน', 'startTask', {}, true] }, doing: { done: ['เสร็จแล้ว', 'finishTask', {}, true] } }
+  : account.lead
   ? { todo: { pile: ['เอากลับเข้ากอง', 'takeBack', {}] }, review: { done: ['ผ่าน', 'reviewTask', { ok: true }, true], doing: ['ให้แก้', 'reviewTask', { ok: false }] } }
   : { todo: { doing: ['เริ่มงาน', 'startTask', {}, true] }, doing: { review: ['ส่งงาน', 'finishTask', {}, true] } })[col] || {};
 $('taskCols').innerHTML = COLS.map(([key, label, tag, empty]) => `<section class="col" data-col="${key}" style="--tag:${tag}" aria-label="${label}">
@@ -1319,7 +1399,7 @@ function timelineHTML(t, canTick) {
 setInterval(() => { // the clocks on the board and the post-its move without redrawing them
   for (const el of $('postits').children) el.querySelector('.due').outerHTML = dueHTML(dailyTasks.find(t => t.id === el.dataset.id));
   if (!$('tasksDlg').open) return;
-  for (const t of dailyTasks) if (!t.doneAt) {
+  for (const t of onBoard()) if (!t.doneAt) {
     const card = $('task-' + t.id); if (!card) continue;
     const bar = card.querySelector('.bar'); if (bar) bar.outerHTML = barHTML(t);
     card.querySelector('.due').outerHTML = dueHTML(t);
@@ -1338,14 +1418,21 @@ function drawBoard(fresh) {
   if (!account) return;
   const was = document.activeElement?.closest('.taskCard') && [document.activeElement.closest('.taskCard').id, document.activeElement.dataset.step];
   $('tasksDlg').classList.toggle('lead', account.lead);
-  $('taskCols').querySelector('[data-col=pile]').hidden = !account.lead;
+  $('tasksTitle').textContent = boardMine || !account.lead ? 'งานของฉัน' : 'จัดการงานทีม';
+  $('boardTabs').hidden = !account.lead;
+  $('boardTabs').innerHTML = [[false, 'งานทีม', dailyTasks], [true, 'งานของฉัน', ownTasks]].map(([k, label, list]) => `<button class="px" data-mine="${k ? 1 : ''}" aria-pressed="${boardMine === k}">${label} ${list.filter(t => !t.doneAt).length}</button>`).join('');
+  $('composeBtn').textContent = boardMine ? '+ งานของฉัน' : '+ โพสต์งาน';
+  $('taskCols').querySelector('[data-col=pile]').hidden = !account.lead || boardMine;
+  $('taskCols').querySelector('[data-col=review]').hidden = boardMine; // nobody checks the lead's own work
+  $('taskCols').querySelector('[data-col=done] h3').firstChild.data = boardMine ? 'เสร็จแล้ว' : 'ผ่านแล้ว';
+  drawPlan();
   drawMates(); drawPile(fresh);
   for (const [key] of COLS.slice(1)) {
-    const list = dailyTasks.filter(t => colOf(t) === key).sort((a, b) => key === 'done' ? b.approvedAt - a.approvedAt : a.dueAt - b.dueAt);
+    const list = onBoard().filter(t => colOf(t) === key).sort((a, b) => key === 'done' ? b.approvedAt - a.approvedAt : a.dueAt - b.dueAt);
     const col = $('taskCols').querySelector(`[data-col=${key}]`), moves = Object.entries(movesFor(key));
     col.querySelector('b').textContent = list.length;
     col.querySelector('ul').innerHTML = list.map(t => {
-      const id = esc(t.id), canTick = !account.lead && key === 'doing', steps = t.steps || [];
+      const id = esc(t.id), canTick = (!account.lead || t.own) && key === 'doing', steps = t.steps || [];
       const open = openCard === t.id || canTick && steps.length > 0, next = steps.find(s => !s.doneAt);
       const char = t.people[0].char, shared = t.people.length > 1;
       return `<li class="taskCard${open ? ' open' : ''}${fresh === t.id ? ' fresh' : ''}" id="task-${id}" data-id="${id}" draggable="${moves.length > 0 || canGive(t)}" style="--pin:${CHARS[char]?.color || '#8b6f78'}">
@@ -1355,21 +1442,59 @@ function drawBoard(fresh) {
         ${open && shared ? `<div class="next">ทำด้วยกัน: ${esc(who(t))}</div>` : ''}
         ${open ? timelineHTML(t, canTick) : key === 'doing' && next ? `<div class="next">ต่อไป ${dueText(next.at)} · ${esc(next.text)}</div>` : ''}
         ${open && canGive(t) && freeMates(t).length ? `<div class="addWho">เพิ่มคนทำด้วยกัน ${freeMates(t).map(p => `<button data-add="${esc(p.email)}" aria-label="เพิ่ม ${esc(p.name)}" title="${esc(p.name)}">${face(p.char, p.name)}</button>`).join('')}</div>` : ''}
-        <footer>${account.lead || shared ? faces(t) + (shared ? '' : esc(who(t))) : ''}${
-          steps.length ? `<span>${account.lead && !shared ? '· ' : ''}${steps.filter(s => s.doneAt).length}/${steps.length} ขั้น</span>` : ''}${dueHTML(t)}</footer>
-        ${moves.length ? `<div class="acts">${moves.map(([to, [label, , , go]]) => `<button class="px${go ? ' go' : ''}" data-to="${to}">${label}</button>`).join('')}</div>` : ''}
+        <footer>${account.lead && !t.own || shared ? faces(t) + (shared ? '' : esc(who(t))) : ''}${
+          steps.length ? `<span>${account.lead && !shared && !t.own ? '· ' : ''}${steps.filter(s => s.doneAt).length}/${steps.length} ขั้น</span>` : ''}${dueHTML(t)}</footer>
+        ${moves.length || open && t.own ? `<div class="acts">${open && t.own ? '<button class="px" data-drop>ลบ</button>' : ''}${moves.map(([to, [label, , , go]]) => `<button class="px${go ? ' go' : ''}" data-to="${to}">${label}</button>`).join('')}</div>` : ''}
       </li>`;
     }).join('');
   }
   if (was) $(was[0])?.querySelector(was[1] ? `[data-step="${was[1]}"]` : '.name')?.focus();
 }
+// ----- the lead's own tasks by week and month, on the day each is due -----
+const planRange = () => { const d = new Date(planned.at); return planned.view === 'month' ? [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime()] : [monday(planned.at), plusDays(monday(planned.at), 7)]; };
+function drawPlan() {
+  const { view } = planned, show = boardMine && view !== 'board';
+  $('planBar').hidden = !boardMine; $('plan').hidden = !show; $('taskCols').hidden = show;
+  if (!boardMine) return;
+  const range = planRange(), [a, b] = range, now = Date.now();
+  $('planBar').innerHTML = [['week', 'รายสัปดาห์'], ['month', 'รายเดือน'], ['board', 'บอร์ด']].map(([k, label]) => `<button class="px" data-view="${k}" aria-pressed="${view === k}">${label}</button>`).join('') +
+    (show ? `<div class="nav"><button class="px" data-go="-1" aria-label="ก่อนหน้า">◀</button><b aria-live="polite">${view === 'month' ? new Date(a).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) : `${shortDay(a)} – ${shortDay(plusDays(b, -1))}`}</b><button class="px" data-go="1" aria-label="ถัดไป">▶</button><button class="px" data-go="0">วันนี้</button></div>` : '');
+  if (!show) return;
+  const list = dueIn(ownTasks, a, b), s = stats(list), done = list.filter(t => t.doneAt).length, late = list.filter(t => outcome(t) === 'miss').length, doing = list.filter(t => colOf(t) === 'doing').length;
+  const card = t => `<button class="plan1" data-open="${esc(t.id)}">${sq(t)}<span>${esc(t.title)}<small>${t.doneAt ? 'เสร็จแล้ว' : t.startedAt ? 'กำลังทำ' : 'ยังไม่เริ่ม'} · ส่ง ${dayStart(t.dueAt) >= a && dayStart(t.dueAt) < b ? taskTime.format(t.dueAt) : dueText(t.dueAt)}</small></span></button>`;
+  const old = now >= a && now < b ? ownTasks.filter(t => !t.doneAt && t.dueAt < a).sort((x, y) => x.dueAt - y.dueAt) : [];
+  $('plan').innerHTML = `<dl class="figs meetFigs"><div><dt>${view === 'month' ? 'งานเดือนนี้' : 'งานสัปดาห์นี้'}</dt><dd>${s.all} งาน<small>กำลังทำ ${doing}</small></dd></div>
+    <div><dt>เสร็จแล้ว</dt><dd>${share(done, s.all, 'งาน')}</dd></div><div><dt>เสร็จตรงเวลา</dt><dd>${share(s.onTime, s.due, 'งาน')}</dd></div>
+    <div><dt>เลยกำหนด ยังไม่เสร็จ</dt><dd>${late} งาน</dd></div></dl>${view === 'month' ? calendar(ownTasks, range, [], {}) : `<div class="wk7">${[0, 1, 2, 3, 4, 5, 6].map(i => {
+      const d = plusDays(a, i), next = plusDays(d, 1), day = dueIn(ownTasks, d, next).sort((x, y) => x.dueAt - y.dueAt);
+      return `<section class="${d === dayStart(now) ? 'today' : ''}"><h4>${new Date(d).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric' })}${next > now ? `<button data-add-day="${d}" aria-label="เพิ่มงานวันที่ ${shortDay(d)}" title="เพิ่มงานวันนี้">+</button>` : ''}</h4>${day.map(card).join('')}</section>`; }).join('')}</div>`}
+    ${old.length ? `<h3>ค้างจากก่อนหน้านี้ ${old.length} งาน</h3><div class="late1">${old.map(card).join('')}</div>` : ''}`;
+}
+$('planBar').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const { view, go } = b.dataset;
+  if (view) planned.view = view;
+  else if (go === '0') planned.at = Date.now();
+  else if (planned.view === 'month') { const d = new Date(planned.at); planned.at = new Date(d.getFullYear(), d.getMonth() + +go, 1).getTime(); }
+  else planned.at = plusDays(planned.at, 7 * go);
+  drawBoard();
+  $('planBar').querySelector(view ? `[data-view=${view}]` : `[data-go="${go}"]`)?.focus();
+};
+$('plan').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.open) return openTasks(b.dataset.open);
+  if (b.dataset.from) { planned.view = 'week'; planned.at = +b.dataset.from; return drawBoard(); } // a day or week of the month
+  const day = +b.dataset.addDay, f = $('taskForm').elements, now = Date.now(), at = h => new Date(day).setHours(h, 0, 0, 0);
+  openCompose();
+  f.startAt.value = localMinute(Math.max(now, at(9))); f.dueAt.value = localMinute(at(18) > now ? at(18) : at(23) + 59 * 6e4); drawDue();
+};
 // ----- the pile and the people (lead) -----
 const mates = () => teamPeople.filter(p => !p.lead && p.status === 'approved').sort((a, b) => a.name.localeCompare(b.name, 'th')); // everyone keeps their place on the shelf
-const canGive = t => account.lead && !t.doneAt;
+const canGive = t => account.lead && !t.doneAt && !t.own;
 const on = (t, email) => t.people.some(p => p.email === email);
 const freeMates = t => mates().filter(p => !on(t, p.email) && openCount(p.email) < MAX_OPEN);
 function drawMates() {
-  const list = account.lead ? mates() : [];
+  const list = account.lead && !boardMine ? mates() : [];
   $('mates').hidden = !list.length;
   $('mates').innerHTML = list.map(p => {
     const held = dailyTasks.filter(t => !t.doneAt && on(t, p.email));
@@ -1413,7 +1538,7 @@ $('dueDlg').querySelector('.quick').onclick = e => { const b = e.target.closest(
 $('dueDlg').querySelector('form').onsubmit = e => { e.preventDefault(); giveWith(new Date(e.currentTarget.due.value).getTime(), e.submitter || e.currentTarget.querySelector('[type=submit]')); };
 
 function moveCard(id, to, button = {}) {
-  const t = dailyTasks.find(t => t.id === id), move = t && movesFor(colOf(t))[to];
+  const t = onBoard().find(t => t.id === id), move = t && movesFor(colOf(t))[to];
   if (move) submitTaskAction(button, move[1], { taskId: id, ...move[2] });
 }
 $('taskCols').onclick = e => {
@@ -1421,6 +1546,8 @@ $('taskCols').onclick = e => {
   if (card.closest('[data-col=pile]')) return openCompose(pile.find(t => t.id === card.dataset.id)); // details, people and deadline in one form
   const add = e.target.closest('[data-add]');
   if (add) return give(card.dataset.id, add.dataset.add, add);
+  const drop = e.target.closest('[data-drop]');
+  if (drop) { if (drop.textContent === 'ลบ') drop.textContent = 'กดอีกครั้งเพื่อลบ'; else submitTaskAction(drop, 'dropTask', { taskId: card.dataset.id }); return; }
   const act = e.target.closest('[data-to]');
   if (act) return moveCard(card.dataset.id, act.dataset.to, act);
   const tick = e.target.closest('[data-step]');
@@ -1441,13 +1568,18 @@ for (const m of $('mates').querySelectorAll('.mate')) {
 const dropMate = e => { const m = e.target.closest?.('.mate'); return m?.classList.contains('can') ? m : null; };
 const dropCol = e => { const c = e.target.closest?.('.col'); return dragging && c && c.dataset.col in dragging.moves ? c : null; };
 $('taskCols').ondragstart = e => {
-  const card = e.target.closest?.('.taskCard'), t = card && [...pile, ...dailyTasks].find(t => t.id === card.dataset.id); if (!t) return;
+  const card = e.target.closest?.('.taskCard'), t = card && allTasks().find(t => t.id === card.dataset.id); if (!t) return;
   dragging = { id: t.id, moves: movesFor(colOf(t)), task: canGive(t) && t };
   e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title);
   card.classList.add('drag'); markCols();
 };
 $('taskCols').ondragover = e => { const c = dropCol(e); if (c) e.preventDefault(); if (dragging) markCols(c); };
 $('taskCols').ondrop = e => { const c = dropCol(e); if (!c) return; e.preventDefault(); moveCard(dragging.id, c.dataset.col); };
+$('boardTabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  boardMine = !!b.dataset.mine; openCard = null; $('taskError').textContent = ''; drawBoard();
+  $('boardTabs').querySelector('[aria-pressed=true]').focus();
+};
 $('mates').onclick = e => { const b = e.target.closest('.write'); if (b) openMail(b.closest('.mate').dataset.email); };
 $('mates').ondragover = e => { const m = dropMate(e); if (m) e.preventDefault(); if (dragging) markCols(m); };
 $('mates').ondrop = e => { const m = dropMate(e); if (!m) return; e.preventDefault(); give(dragging.id, m.dataset.email); };
@@ -1466,7 +1598,7 @@ const dayStart = ms => new Date(ms).setHours(0, 0, 0, 0);
 const plusDays = (ms, n) => { const d = new Date(ms); return d.setDate(d.getDate() + n); };
 const monday = ms => plusDays(dayStart(ms), -((new Date(ms).getDay() + 6) % 7));
 const shortDay = ms => new Date(ms).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-const monthBounds = () => { const n = new Date(); return [new Date(n.getFullYear(), n.getMonth() + rep.month, 1).getTime(), new Date(n.getFullYear(), n.getMonth() + rep.month + 1, 1).getTime()]; };
+const monthBounds = (k = rep.month) => { const n = new Date(); return [new Date(n.getFullYear(), n.getMonth() + k, 1).getTime(), new Date(n.getFullYear(), n.getMonth() + k + 1, 1).getTime()]; };
 function weeksOf([a, b]) { const out = []; for (let w = monday(a); w < b; w = plusDays(w, 7)) out.push([w, plusDays(w, 7)]); return out; }
 const dueIn = (list, a, b) => list.filter(t => t.dueAt >= a && t.dueAt < b);
 function stats(list) {
@@ -1509,8 +1641,8 @@ function taskTable(list) {
         <h4>ประวัติการส่ง</h4>${rounds(t).length ? `<ol>${rounds(t).map(r => `<li>ส่ง ${taskStamp(r.at)}${r.by && t.people.length > 1 ? ' โดย ' + esc(r.by) : ''}<br>${r.ok === undefined ? 'รอตรวจ' : (r.ok ? 'ผ่าน ' : 'ส่งกลับให้แก้ ') + taskStamp(r.reviewedAt)}</li>`).join('')}</ol>` : '<p>ยังไม่ส่ง</p>'}</section></div></td></tr>` : ''}`;
   }).join('')}</tbody></table></div>`;
 }
-function calendar(list, bounds, meets) {
-  const [a, b] = bounds, picked = (x, y) => rep.from === x && rep.to === y;
+function calendar(list, bounds, meets, sel = rep) {
+  const [a, b] = bounds, picked = (x, y) => sel.from === x && sel.to === y;
   const item = t => `<div class="it">${t.topic ? '<i class="sq meet" title="ประชุม">●</i>' : sq(t)}<span>${esc(t.topic || t.title)}</span></div>`;
   return `<div class="cal">${['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา', 'ทั้งสัปดาห์'].map(d => `<b>${d}</b>`).join('')}${weeksOf(bounds).map(([w, end]) => {
     const s = stats(dueIn(list, w, end));
@@ -1523,7 +1655,7 @@ function calendar(list, bounds, meets) {
 let meetings = []; // from the server each time the report opens
 async function loadMeetings() {
   const r = await fetch(apiUrl('/meetings')).catch(() => null);
-  if (r?.ok) { meetings = await r.json(); if ($('reportDlg').open) drawReport(); }
+  if (r?.ok) { meetings = await r.json(); if ($('reportDlg').open && !evalTyping()) drawReport(); }
 }
 const meetIn = (list, a, b) => list.filter(m => m.when >= a && m.when < b);
 const metFor = m => m.cancelled ? 0 : Math.max(0, (m.present ? m.lastSeen : m.ended) - m.when); // until the last person left, not until someone pressed "end"
@@ -1555,13 +1687,52 @@ function meetTable(list) {
         <section><h4>บันทึกประชุม</h4>${m.notes.map(n => `<p><b>${esc(n.name)}</b></p><p style="white-space:pre-wrap;margin-bottom:10px">${esc(n.text)}</p>`).join('') || '<p>ไม่มีใครจดบันทึก</p>'}</section></div></td></tr>` : ''}`;
   }).join('')}</tbody></table></div>`;
 }
+// ----- evaluating the month: the numbers inform it, the lead decides it -----
+let evals = {}; // { month: { email or 'team': { level, good, next } } }, saved as you type
+const LEVELS = ['', 'ต้องช่วยเพิ่ม', 'พอใช้', 'ดี', 'ดีมาก'];
+const evalTyping = () => !!document.activeElement?.closest?.('.ev'); // a redraw would take the words out from under the cursor
+const evalMonth = () => { const d = new Date(monthBounds()[0]); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+async function loadEvals() {
+  const r = await fetch(apiUrl('/evals')).catch(() => null);
+  if (r?.ok) { evals = await r.json(); if ($('reportDlg').open && !evalTyping()) drawReport(); }
+}
+function versus(now, was) { // this month against the one before
+  const pc = (n, of) => of ? Math.round(n / of * 100) : null;
+  const parts = [['ตรงเวลา', pc(now.onTime, now.due), pc(was.onTime, was.due)], ['ผ่านรอบแรก', pc(now.first, now.reviewed), pc(was.first, was.reviewed)]]
+    .filter(([, a, b]) => a !== null && b !== null).map(([label, a, b]) => `${label} ${b}% → <b>${a}%</b>${a === b ? '' : a > b ? ` (ดีขึ้น ${a - b})` : ` (ลดลง ${b - a})`}`);
+  return `<p class="cmp">เทียบเดือนก่อน: ${parts.join(' · ') || 'ยังไม่มีข้อมูลพอให้เทียบ'}</p>`;
+}
+function evalForm(who, labels) {
+  const v = evals[evalMonth()]?.[who] || {};
+  return `<fieldset class="ev" data-ev="${esc(who)}"><div class="lv" role="radiogroup" aria-label="ผลประเมิน"><b>ผลประเมิน</b>${LEVELS.slice(1).map((l, i) => `<label><input type="radio" name="lv-${esc(who)}" value="${i + 1}" ${v.level === i + 1 ? 'checked' : ''}>${l}</label>`).join('')}<small aria-live="polite">${v.at ? 'บันทึกแล้ว ✓' : ''}</small></div>
+    <label>${labels[0]}<textarea name="good" maxlength="2000">${esc(v.good || '')}</textarea></label><label>${labels[1]}<textarea name="next" maxlength="2000">${esc(v.next || '')}</textarea></label></fieldset>`;
+}
+const evalTimers = {};
+$('repPage').oninput = e => {
+  const f = e.target.closest('.ev'); if (!f) return;
+  const who = f.dataset.ev, month = evalMonth(), key = month + who, state = text => { const el = [...document.querySelectorAll('.ev')].find(x => x.dataset.ev === who); if (el && evalMonth() === month) el.querySelector('small').textContent = text; };
+  const v = { level: +(f.querySelector(':checked')?.value || 0), good: f.querySelector('[name=good]').value, next: f.querySelector('[name=next]').value };
+  (evals[month] ??= {})[who] = v; state('กำลังพิมพ์…');
+  clearTimeout(evalTimers[key]);
+  evalTimers[key] = setTimeout(async () => {
+    const r = await send('evaluate', { month, who, ...v }).catch(() => null);
+    if (r?.ok) v.at = Date.now();
+    state(r?.ok ? 'บันทึกแล้ว ✓' : '⚠ บันทึกไม่สำเร็จ ลองพิมพ์อีกครั้ง');
+  }, 600);
+};
+function evalPage(people, one, list, bounds, meets, mine) {
+  const before = dueIn(dailyTasks, ...monthBounds(rep.month - 1)), all = [...people.values()];
+  const seen = all.map(p => attendance(p.email, meets)).reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
+  const team = one ? '' : `<h3>ภาพรวมทีม</h3>${figures(stats(list), seen)}${versus(stats(list), stats(before))}${evalForm('team', ['เดือนนี้ทีมเป็นยังไง', 'เป้าหมายเดือนหน้า'])}<h3>รายคน</h3>`;
+  return team + (one ? [one] : all).map(p => personRow({ ...p }, list.filter(mine(p.email)), bounds, meets) + versus(stats(list.filter(mine(p.email))), stats(before.filter(mine(p.email)))) + evalForm(p.email, ['ทำได้ดี', 'เดือนหน้าอยากให้ปรับ'])).join('');
+}
 function drawReport() {
   const bounds = monthBounds(), people = new Map(teamPeople.filter(p => !p.lead && p.status === 'approved').map(p => [p.email, p]));
   for (const t of dailyTasks) for (const p of t.people) if (!people.has(p.email)) people.set(p.email, p); // left the team, but their work is still on record
   if (rep.who && !people.has(rep.who)) rep.who = null;
   const mine = email => t => t.people.some(p => p.email === email), all = rep.who ? dailyTasks.filter(mine(rep.who)) : dailyTasks, list = dueIn(all, ...bounds);
   $('repMonth').querySelector('b').textContent = new Date(bounds[0]).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
-  $('repTabs').innerHTML = [['people', 'ตามคน'], ['tasks', 'ตามงาน'], ['cal', 'ตามวัน'], ['meet', 'ประชุม']].map(([k, label]) => `<button data-tab="${k}" aria-pressed="${rep.tab === k}">${label}</button>`).join('') +
+  $('repTabs').innerHTML = [['people', 'ตามคน'], ['tasks', 'ตามงาน'], ['cal', 'ตามวัน'], ['meet', 'ประชุม'], ['eval', 'ประเมินทีม']].map(([k, label]) => `<button data-tab="${k}" aria-pressed="${rep.tab === k}">${label}</button>`).join('') +
     `<div id="repWho"><button data-who="" aria-pressed="${!rep.who}">ทุกคน</button>${[...people].map(([email, p]) => `<button data-who="${esc(email)}" aria-pressed="${rep.who === email}" aria-label="${esc(p.name)}" title="${esc(p.name)}">${face(p.char, p.name)}</button>`).join('')}</div>`;
   const allMeets = rep.who ? meetings.filter(m => meetPeople(m).some(p => p.email === rep.who)) : meetings, meets = meetIn(allMeets, ...bounds), held = meets.filter(m => !m.cancelled);
   const s = stats(list), one = people.get(rep.who);
@@ -1572,7 +1743,8 @@ function drawReport() {
   else if (rep.tab === 'tasks') {
     const tests = { all: ['ทั้งหมด', () => true], ok: ['ตรงเวลา', t => outcome(t) === 'ok'], late: ['ส่งช้า', t => outcome(t) === 'late'], wait: ['ยังไม่ส่ง', t => !firstSent(t)], review: ['รอตรวจ', t => colOf(t) === 'review'], redo: ['เคยส่งกลับ', redos] };
     body = `<div class="chips">${Object.entries(tests).map(([k, [label, f]]) => `<button class="px" data-status="${k}" aria-pressed="${rep.status === k}">${label} ${list.filter(f).length}</button>`).join('')}</div>${taskTable(list.filter(tests[rep.status][1]))}`;
-  } else if (rep.tab === 'meet') body = meetSummary(meets) + `<h3>ประชุมทั้งหมด</h3>${meetTable(meets)}`;
+  } else if (rep.tab === 'eval') body = evalPage(people, one, list, bounds, meets, mine);
+  else if (rep.tab === 'meet') body = meetSummary(meets) + `<h3>ประชุมทั้งหมด</h3>${meetTable(meets)}`;
   else {
     if (rep.from < monday(bounds[0]) || rep.from >= bounds[1]) { rep.from = monday(rep.month ? bounds[0] : Date.now()); rep.to = plusDays(rep.from, 7); }
     const last = plusDays(rep.to, -1), label = last === rep.from ? taskDay.format(rep.from) : `${shortDay(rep.from)} – ${shortDay(last)}`;
@@ -1580,7 +1752,7 @@ function drawReport() {
   }
   $('repPage').innerHTML = sum + body;
 }
-$('reportBtn').onclick = () => { rep.month = 0; rep.who = rep.open = null; refreshTeam(); drawReport(); $('reportDlg').showModal(); loadMeetings(); };
+$('reportBtn').onclick = () => { rep.month = 0; rep.who = rep.open = null; refreshTeam(); drawReport(); $('reportDlg').showModal(); loadMeetings(); loadEvals(); };
 $('reportDlg').onclick = e => {
   const b = e.target.closest('[data-month],[data-tab],[data-who],[data-goto],[data-sort],[data-status],[data-from],[data-task],[data-meet]'); if (!b) return;
   const d = b.dataset, was = Object.keys(d).map(k => `[data-${k}="${CSS.escape(d[k])}"]`).join('');
@@ -1759,7 +1931,13 @@ function drawWho() {
     return `<label><input type="checkbox" name="assignee" value="${esc(p.email)}" ${full ? 'disabled' : picked.includes(p.email) ? 'checked' : ''}>${
       face(p.char, p.name)}<span>${esc(p.name)}<small>${full ? `งานเต็ม ${n}/${MAX_OPEN}` : n ? `มีงานอยู่ ${n}/${MAX_OPEN}` : 'ว่าง'}</small></span></label>`;
   }).join('') || '<small>ยังไม่มีสมาชิกที่อนุมัติแล้ว</small>';
+  const self = teamPeople.find(p => p.lead && p.char === me?.char);
+  if (self) $('whoPick').insertAdjacentHTML('beforeend', `<label class="self"><input type="checkbox" name="assignee" value="${esc(self.email)}" data-self ${picked.includes(self.email) ? 'checked' : ''}>${face(self.char, self.name)}<span>ตัวเอง<small>แยกจากงานทีม</small></span></label>`);
 }
+$('whoPick').onchange = e => { // yourself or the team, never both on one task
+  if (e.target.checked) for (const i of $('whoPick').querySelectorAll('input')) if (('self' in i.dataset) !== ('self' in e.target.dataset)) i.checked = false;
+  drawDue();
+};
 const quickDue = (b, start) => {
   if ('none' in b.dataset) return NaN;
   if (b.dataset.hours) return start + b.dataset.hours * 36e5;
@@ -1777,9 +1955,9 @@ $('addStep').onclick = () => addStep().querySelector('.txt').focus();
 $('tlEdit').onclick = e => { if (e.target.closest('.do button')) { e.target.closest('li').remove(); drawDue(); } };
 $('tlEdit').addEventListener('input', e => { if (e.target.matches('.at')) e.target.dataset.mine = 1; });
 function drawDue() {
-  const f = $('taskForm').elements, start = new Date(f.startAt.value).getTime(), some = $('whoPick').querySelector(':checked');
+  const f = $('taskForm').elements, start = new Date(f.startAt.value).getTime(), some = $('whoPick').querySelector(':checked'), self = some && 'self' in some.dataset;
   $('tlEdit').classList.toggle('nodue', !f.dueAt.value);
-  $('taskForm').querySelector('[type=submit]').textContent = some ? 'มอบหมายงาน' : editing ? 'บันทึก' : 'ใส่กองงาน';
+  $('taskForm').querySelector('[type=submit]').textContent = self ? 'เพิ่มงานของฉัน' : some ? 'มอบหมายงาน' : editing ? 'บันทึก' : 'ใส่กองงาน';
   for (const b of $('dueQuick').children) {
     const due = quickDue(b, start);
     if ('none' in b.dataset) { b.setAttribute('aria-pressed', !f.dueAt.value); continue; }
@@ -1814,7 +1992,9 @@ function openCompose(t = null) {
   editing = t?.id || null;
   $('dropTask').hidden = !editing; $('dropTask').textContent = 'ลบงานนี้';
   $('composeError').textContent = '';
-  drawWho(); drawDue();
+  drawWho();
+  if (boardMine && !editing && !$('whoPick').querySelector(':checked')) { const i = $('whoPick').querySelector('[data-self]'); if (i) i.checked = true; }
+  drawDue();
   $('composeDlg').showModal(); f.title.focus();
 }
 $('composeBtn').onclick = () => openCompose();
@@ -1832,6 +2012,7 @@ function localMinute(ms) {
 function openTasks(focusId) {
   $('taskError').textContent = '';
   openCard = focusId || null;
+  if (focusId) { boardMine = ownTasks.some(t => t.id === focusId); if (boardMine) planned.view = 'board'; }
   drawBoard();
   if (!$('tasksDlg').open) $('tasksDlg').showModal();
   if (focusId) $('task-' + focusId)?.querySelector('.name').focus();
@@ -1868,7 +2049,9 @@ $('taskForm').onsubmit = async e => {
     const id = editing || newTaskId();
     taskDraft = { key, id };
   }
+  const self = !!$('whoPick').querySelector('[data-self]:checked');
   if (await submitTaskAction(form.querySelector('[type=submit]'), 'assignTask', { ...payload, taskId: taskDraft.id })) {
+    boardMine = self; if (self) planned.at = payload.dueAt; drawBoard(); // show the board, and the week, it landed on
     openCompose.reset();
     $('composeDlg').close(); // the new card dropping onto the board is the confirmation
   } else { $('composeError').textContent = $('taskError').textContent; $('taskError').textContent = ''; }
@@ -1892,9 +2075,9 @@ function systemNote(title, body, id, open = () => openTasks(id)) { // only when 
   } catch {} // Android Chrome only allows this from a service worker; what is on the page is still there
 }
 function dueSoon(id) {
-  const t = dailyTasks.find(t => t.id === id); if (!t) return;
+  const t = allTasks().find(t => t.id === id); if (!t) return;
   const left = t.dueAt - Date.now(), steps = t.steps || [];
-  const head = left > 0 ? `${who(t)} เหลือ ${leftText(left)}` : `${who(t)} เลยกำหนดแล้ว ${leftText(left)}`;
+  const name = t.own ? 'งานของคุณ' : who(t), head = left > 0 ? `${name} เหลือ ${leftText(left)}` : `${name} เลยกำหนดแล้ว ${leftText(left)}`;
   const body = `"${t.title}" · ${!t.startedAt ? 'ยังไม่ได้เริ่ม' : steps.length ? `เสร็จ ${steps.filter(s => s.doneAt).length}/${steps.length} ขั้น` : 'กำลังทำ'}`;
   toast(`⏰ ${head} ${body}`, left > 0 ? '#e0a800' : '#e0533d', ['ไปเช็ก', () => openTasks(id)], id);
   if (chimeContext?.state === 'running') playInviteChime();
@@ -1971,7 +2154,7 @@ function onMeeting({ meeting: m, event, topic }, liveEvent = false) {
 function walkToMeeting() {
   if (!meeting) return;
   const i = me.char === meeting.organizer ? 0 : 1 + meeting.attendees.indexOf(me.char);
-  me.path = findPath(me, seatAt(Math.max(0, i)));
+  walkTo(seatAt(Math.max(0, i)), true);
 }
 
 $('schedule').onclick = () => {
@@ -2009,48 +2192,173 @@ setInterval(() => {
 }, 500);
 
 // ---------- walking ----------
-function findPath(p, to) {
+// is the straight line between two spots free to walk?
+function clear(a, b) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4);
+  for (let k = 1; k <= n; k++) if (!canStand(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n)) return false;
+  return true;
+}
+function findPath(p, to) { // to the nearest reachable spot when `to` itself is a wall, a table or outside
   const key = (x, y) => y * MAP_W + x;
   const sx = Math.floor(p.x / TILE), sy = Math.floor(p.y / TILE);
   const gx = Math.floor(to.x / TILE), gy = Math.floor(to.y / TILE);
   // a step is fine only if the whole straight line between the two tile centres is free
-  const ok = (x, y, fx, fy) => {
-    const a = fx === sx && fy === sy ? p : at(fx, fy), b = at(x, y);
-    for (let k = 1; k <= 8; k++) if (!canStand(a.x + (b.x - a.x) * k / 8, a.y + (b.y - a.y) * k / 8)) return false;
-    return true;
-  };
+  const ok = (x, y, fx, fy) => clear(fx === sx && fy === sy ? p : at(fx, fy), at(x, y));
   const prev = new Map([[key(sx, sy), null]]), queue = [[sx, sy]];
-  while (queue.length) {
-    const [x, y] = queue.shift();
-    if (x === gx && y === gy) {
-      const path = [to];
-      for (let c = [x, y]; prev.get(key(...c)); c = prev.get(key(...c))) path.unshift(at(...c));
-      return path;
-    }
+  let end = null, best = Infinity;
+  for (const [x, y] of queue) { // grows as it goes
+    const c = at(x, y), far = x === gx && y === gy ? -1 : Math.hypot(c.x - to.x, c.y - to.y);
+    if (far < best) { best = far; end = [x, y]; }
+    if (far < 0) break;
     for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]])
       if (!prev.has(key(nx, ny)) && ok(nx, ny, x, y)) { prev.set(key(nx, ny), [x, y]); queue.push([nx, ny]); }
   }
-  return null;
+  const tiles = [];
+  for (let c = end; prev.get(key(...c)); c = prev.get(key(...c))) tiles.unshift(at(...c));
+  if (best < 0 && canStand(to.x, to.y) && clear(tiles.at(-1) || p, to)) tiles.push(to);
+  const path = []; // cut the corners: go straight to the farthest spot in sight
+  for (let from = p, i = 0; i < tiles.length;) {
+    let far = i;
+    for (let k = tiles.length - 1; k > i; k--) if (clear(from, tiles[k])) { far = k; break; }
+    path.push(from = tiles[far]); i = far + 1;
+  }
+  return path.length ? path : null;
+}
+function walkTo(to, up = false) { // up: turn to face the table on arrival
+  me.path = findPath(me, to); me.stuck = 0; follow();
+  if (me.path) me.path.up = up;
 }
 function control(dt) {
   if (!$('dlg').open) {
     const d = [(keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0),
                (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0)];
-    if (d[0] || d[1]) { me.path = null; return d; } // keys always win over auto-walk
-    if (joy.x || joy.y) { me.path = null; return [joy.x, joy.y]; }
+    if (d[0] || d[1]) { me.path = null; follow(); return d; } // keys always win over auto-walk
+    if (joy.x || joy.y) { me.path = null; follow(); return [joy.x, joy.y]; }
   }
   if (!me.path) return [0, 0];
-  const wp = me.path[0], gx = wp.x - me.x, gy = wp.y - me.y, step = SPEED * dt + 0.5;
-  if (Math.abs(gx) <= step && Math.abs(gy) <= step) {
-    if (canStand(wp.x, wp.y)) { me.x = wp.x; me.y = wp.y; }
-    me.swap = false; me.stuck = 0;
-    me.path.shift();
-    if (!me.path.length) { me.path = null; me.dir = 'up'; }
-    return [0, 0];
+  const wp = me.path[0], gx = wp.x - me.x, gy = wp.y - me.y;
+  if (Math.hypot(gx, gy) <= SPEED * dt + 0.5) {
+    me.x = wp.x; me.y = wp.y; me.stuck = 0;
+    if (me.path.length === 1) { if (me.path.up) me.dir = 'up'; me.path = null; }
+    else me.path.shift();
+    return [0, 0, !!me.path];
   }
-  const xFirst = (Math.abs(gx) > step) !== !!me.swap || Math.abs(gy) <= step;
-  return xFirst && Math.abs(gx) > step ? [Math.sign(gx), 0] : [0, Math.sign(gy)];
+  return [gx, gy];
 }
+
+// ---------- camera: follows you, or stays where you dragged it until you walk again ----------
+let pan = null; // the dragged-to corner of the view
+const lag = { x: 0, y: 0 }; // what is left of the glide back to you
+const camAt = (x, y) => ({ x: clamp(x, 0, world.width - VW), y: clamp(y, 0, world.height - VH) });
+const camHome = () => camAt(me.x - VW / 2, me.y - 32 - VH / 2);
+function follow() {
+  if (!pan) return;
+  const home = camHome();
+  if (!calm.matches) { lag.x = pan.x - home.x; lag.y = pan.y - home.y; }
+  pan = null;
+}
+function camera(dt) {
+  if (pan) return pan = camAt(pan.x, pan.y);
+  const home = camHome(), k = Math.exp(-dt * 7);
+  lag.x *= k; lag.y *= k;
+  return camAt(home.x + lag.x, home.y + lag.y);
+}
+$('recenter').onclick = () => follow();
+const spotAt = e => { const b = cv.getBoundingClientRect(); return { x: view.x + (e.clientX - b.left) / b.width * VW, y: view.y + (e.clientY - b.top) / b.height * VH }; };
+const whoAt = ({ x, y }) => [me, ...others.values()].filter(p => Math.abs(x - p.x) < 15 && y < p.y + 4 && y > p.y - 56).sort((a, b) => b.y - a.y)[0];
+let grab = null;
+cv.onpointerdown = e => {
+  closeRing();
+  if (!me || grab || e.button || e.ctrlKey) return; // ctrl+click is a right-click on a Mac
+  grab = { id: e.pointerId, x: e.clientX, y: e.clientY, cam: { ...view }, moved: false };
+  cv.setPointerCapture(e.pointerId);
+};
+cv.onpointermove = e => {
+  if (!me) return;
+  if (!grab) return void cv.classList.toggle('who', !!whoAt(spotAt(e)));
+  if (e.pointerId !== grab.id) return;
+  const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
+  if (!grab.moved && Math.hypot(dx, dy) < 7) return;
+  if (!grab.moved) { grab.moved = true; lag.x = lag.y = 0; cv.classList.add('drag'); }
+  pan = camAt(grab.cam.x - dx / cv.clientWidth * VW, grab.cam.y - dy / cv.clientHeight * VH);
+};
+cv.onpointerup = e => {
+  if (e.pointerId !== grab?.id) return;
+  const { moved } = grab; letGo();
+  if (moved || !me) return;
+  const spot = spotAt(e), who = e.pointerType === 'touch' && whoAt(spot); // no right button on a phone: tap the character
+  if (who) openRing(who); else walkTo(spot);
+};
+const letGo = () => { grab = null; cv.classList.remove('drag'); };
+cv.onpointercancel = e => { if (e.pointerId === grab?.id) letGo(); };
+cv.addEventListener('wheel', e => { // two fingers on a trackpad
+  e.preventDefault(); if (!me || e.ctrlKey) return;
+  const line = e.deltaMode ? 16 : 1; closeRing(); lag.x = lag.y = 0;
+  pan = camAt(view.x + e.deltaX * line / cv.clientWidth * VW, view.y + e.deltaY * line / cv.clientHeight * VH);
+}, { passive: false });
+$('mapMarkers').onclick = e => {
+  const b = $('mapMarkers').getBoundingClientRect();
+  if (me) walkTo({ x: (e.clientX - b.left) / b.width * world.width, y: (e.clientY - b.top) / b.height * world.height });
+};
+function drawTarget(now) { // where a click is taking you
+  const to = me.path?.at(-1); if (!to) return;
+  const k = calm.matches ? .5 : now / 700 % 1;
+  g.lineWidth = 2; g.strokeStyle = '#186e68'; g.beginPath(); g.ellipse(to.x, to.y - 2, 9, 4, 0, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = `rgba(255,244,232,${1 - k})`; g.beginPath(); g.ellipse(to.x, to.y - 2, 9 + k * 9, 4 + k * 4, 0, 0, Math.PI * 2); g.stroke();
+}
+
+// ---------- the menu around a character ----------
+let ringOn = null; // who it is open on
+const inMeetingRoom = () => !!roomAt(me)?.private;
+function goMeeting() {
+  const taken = p => [...others.values()].some(o => Math.hypot(o.tx - p.x, o.ty - p.y) < 20);
+  const seats = MEETING_ROOM.seats.map((_, i) => seatAt(i));
+  walkTo((account.lead ? seats : seats.slice(1)).find(s => !taken(s)) || seats[0], true);
+}
+function goBeside(p) {
+  const spots = [[26, 0], [-26, 0], [0, 22], [0, -22]].map(([x, y]) => ({ x: p.tx + x, y: p.ty + y }));
+  walkTo(spots.find(s => canStand(s.x, s.y)) || spots[0]);
+}
+function ringItems(p) { // [icon, label, what it does]
+  if (p === me) return [
+    [mic && micWanted ? 'mic' : 'mic-off', mic && micWanted ? 'ปิดไมค์' : 'เปิดไมค์', () => $('mic').click()],
+    inMeetingRoom() ? canShare && ['share', screen ? 'หยุดแชร์' : 'แชร์จอ', () => $('shareBtn').click()] : ['door', 'ไปห้องประชุม', goMeeting],
+    ['tasks', account.lead ? 'งานทีม' : 'งานของฉัน', () => openTasks()],
+    account.lead && ['report', 'รีพอร์ต', () => $('reportBtn').click()],
+    account.lead && ['schedule', 'นัดประชุม', () => $('schedule').click()],
+    ['chat', 'แชต', () => $('mailBtn').click()],
+    ['notes', 'บันทึกประชุม', () => $('historyBtn').click()],
+  ].filter(Boolean);
+  const mate = account.lead && teamPeople.find(q => q.char === p.char);
+  return [
+    ['walk', 'เดินไปหา', () => goBeside(p)],
+    (mate || p.char === 'lead') && ['chat', 'แชต', () => openMail(mate ? mate.email : '')],
+    mate && ['tasks', 'มอบงาน', () => { boardMine = false; openTasks(); openCompose(); for (const i of $('whoPick').querySelectorAll('input')) i.checked = i.value === mate.email && !i.disabled; }],
+    mate && ['report', 'รีพอร์ต', () => { $('reportBtn').click(); rep.who = mate.email; drawReport(); }],
+  ].filter(Boolean);
+}
+function openRing(p) {
+  const items = ringItems(p), el = $('ring');
+  clearTimeout(openRing.closing); ringOn = p; el.hidden = true; el.className = items.length < 5 ? 'few' : '';
+  el.setAttribute('aria-label', `เมนูของ ${p.name}`);
+  el.innerHTML = items.map(([icon, label], i) => `<button role="menuitem" style="--a:${-90 + i * 360 / items.length}deg;--d:${i * 28}ms"><img src="../assets/ui/icons/${icon}.png" alt=""><span>${label}</span></button>`).join('');
+  [...el.children].forEach((b, i) => b.onclick = () => { closeRing(); items[i][2](); });
+  el.hidden = false; placeRing(); el.focus({ preventScroll: true });
+}
+function closeRing() {
+  if (!ringOn) return;
+  ringOn = null; $('ring').classList.add('out');
+  openRing.closing = setTimeout(() => { $('ring').hidden = true; }, calm.matches ? 0 : 160);
+}
+function placeRing() { // stays on the character, but never off the edge of the screen
+  if (!ringOn) return;
+  if (ringOn !== me && ![...others.values()].includes(ringOn)) return closeRing(); // they left
+  const w = cv.clientWidth, h = cv.clientHeight, m = Math.min(145, w / 2);
+  $('ring').style.left = clamp((ringOn.x - view.x) / VW * w, m, w - m) + 'px';
+  $('ring').style.top = clamp((ringOn.y - 28 - view.y) / VH * h, 135, Math.max(135, h - 160)) + 'px';
+}
+cv.oncontextmenu = $('ring').oncontextmenu = e => { e.preventDefault(); if (!me) return; const p = whoAt(spotAt(e)); if (p) { letGo(); openRing(p); } };
+addEventListener('keydown', e => { if (e.key === 'Escape') closeRing(); });
 
 // ---------- frame ----------
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -2062,18 +2370,20 @@ function frame(now) {
     g.setTransform(K, 0, 0, K, -clamp(400, 0, world.width - VW) * K, -clamp(60, 0, world.height - VH) * K); g.drawImage(world, 0, 0); return;
   }
 
-  const [dx, dy] = control(dt);
+  const [dx, dy, onward] = control(dt);
   me.moving = !!(dx || dy);
   if (me.moving) {
-    me.dir = dx ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    if (ringOn === me) closeRing();
+    me.dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
     const n = Math.hypot(dx, dy), sx = dx / n * SPEED * dt, sy = dy / n * SPEED * dt, bx = me.x, by = me.y;
     if (canStand(me.x + sx, me.y)) me.x += sx;
     if (canStand(me.x, me.y + sy)) me.y += sy;
     if (me.x === bx && me.y === by) {
       me.moving = false;
-      if (me.path) { me.swap = !me.swap; if (++me.stuck > 20) { me.stuck = 0; me.path = findPath(me, me.path.at(-1)); } }
+      if (me.path && ++me.stuck > 20) walkTo(me.path.at(-1), me.path.up);
     }
   }
+  if (onward) me.moving = true; // turning a corner is not a stop
   me.t += dt;
   sendMove(!me.moving);
   for (const p of others.values()) { // glide toward the last position the network told us
@@ -2081,14 +2391,16 @@ function frame(now) {
     p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.t += dt;
   }
 
-  const camX = Math.round(clamp(me.x - VW / 2, 0, world.width - VW));
-  const camY = Math.round(clamp(me.y - 32 - VH / 2, 0, world.height - VH));
+  const cam = camera(dt), camX = Math.round(cam.x), camY = Math.round(cam.y);
   view.x = camX; view.y = camY;
   g.setTransform(K, 0, 0, K, -camX * K, -camY * K);
   const drawFurniture = f => g.drawImage(f.img, Math.round(f.x - f.img.width / 2), f.y - f.img.height);
   g.drawImage(world, 0, 0);
   SIGNS.forEach(drawSign);
   FURNITURE.filter(f => f.layer === 'floor').forEach(drawFurniture);
+
+  drawTarget(now); placeRing(); $('heads').style.visibility = ringOn === me ? 'hidden' : '';
+  if ($('recenter').hidden === !!pan) $('recenter').hidden = !pan;
 
   const myRoom = roomAt(me);
   for (const [id, item, room, show] of [['boardBtn', TASK_BOARD, 'assign', true], ['reportBtn', LEAD_DESK, 'lead', account.lead]]) {
@@ -2110,7 +2422,7 @@ function frame(now) {
     const x = Math.round(t.x), y = Math.round(t.y);
     g.fillStyle = 'rgba(60,40,80,.25)';
     g.beginPath(); g.ellipse(x, y - 2, 9, 3, 0, 0, Math.PI * 2); g.fill();
-    const seq = t.moving ? WALK : IDLE, fps = t.moving ? 8 : 2;
+    const seq = t.moving ? WALK : IDLE, fps = t.moving ? 11 : 2;
     g.drawImage(t.sheet, seq[Math.floor(t.t * fps) % seq.length] * FW, (DIRS[t.dir] ?? 0) * FH, FW, FH, x - FW / 2, y - FH + 4, FW, FH);
   }
 
@@ -2130,12 +2442,12 @@ function frame(now) {
     g.fillStyle = p.color; g.fillRect(x - w / 2, y - FH + 2, w, 8);
     g.fillStyle = '#fff'; g.fillText(label, x, y - FH + 8);
     if (p.mic) drawMic(p.mic === 2, x + w / 2 + 3, y - FH + 1);
-    if (audible.includes(p)) { g.fillStyle = '#3ddc84'; g.fillRect(x - w / 2 - 6, y - FH + 4, 4, 4); }
+    if (audible.includes(p) && !voiceState(p.id)) { g.fillStyle = '#3ddc84'; g.fillRect(x - w / 2 - 6, y - FH + 4, 4, 4); }
     if (meeting && !meeting.live && meeting.attendees.includes(p.char)) { g.font = '9px system-ui'; g.fillText('📅', x, y - FH - 2); }
     if (p.doing?.length) drawDoing(p.doing, x, y - FH - 2);
   }
 
-  const chips = audible.map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.mic === 2 ? '<img src="../assets/ui/icons/mic.png" alt="กำลังพูด">' : ''}</span>`).join('');
+  const chips = audible.map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.mic === 2 ? '<img src="../assets/ui/icons/mic.png" alt="กำลังพูด">' : ''}${voiceState(p.id) ? `<small>· ${voiceState(p.id)}</small>` : ''}</span>`).join('');
   const html = myRoom?.private
     ? `🔒 <b>${myRoom.sign[0]}</b> · ได้ยินเฉพาะคนในห้อง: ${chips || 'ยังไม่มีใครในห้อง'}`
     : '🔇 นอกห้องประชุม: ไม่ได้ยินใคร · เข้าห้องประชุมเพื่อคุย';
@@ -2144,6 +2456,9 @@ function frame(now) {
 world.onload = () => {
   console.assert(mapCanvas.width === world.width * mapScale && mapCanvas.height === world.height * mapScale,
     'Minimap coordinates must match the world artwork');
+  const from = at(...CHARS.lead.spawn), seat = seatAt(0), walk = findPath(from, seat);
+  console.assert(walk?.at(-1) === seat && walk.every((b, i) => clear(walk[i - 1] || from, b)), 'A click must lead to a walkable path into the meeting room');
+  console.assert(findPath(from, { x: -50, y: -50 }), 'A click outside the rooms walks to the nearest spot');
   requestAnimationFrame(frame);
 };
 </script>

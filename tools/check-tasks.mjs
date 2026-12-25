@@ -105,6 +105,34 @@ try {
   assert.equal(await lead.send('dropTask', { taskId: task(7).taskId }), 204);
   assert.equal(await newest(lead, task(7).taskId), undefined);
 
+  // the lead's own tasks: apart from the team's
+  const boss = people.find(p => p.lead).email, mine = n => task(n, { assignees: [boss], steps: [{ text: 'ฉ', at: now + H / 2 }] });
+  assert.equal(await lead.send('assignTask', task('a', { assignees: [boss, first] })), 400, 'never shared with a member');
+  for (const n of ['a', 'b', 'c']) assert.equal(await lead.send('assignTask', mine(n)), 204, 'no two-task limit');
+  assert.equal(await lead.send('assignTask', mine('a')), 204, 'a repeat is harmless');
+  assert.equal((await newest(lead, mine('a').taskId)).own, true);
+  assert.equal(await lead.send('givePerson', { taskId: mine('a').taskId, email: second }), 409);
+  assert.equal(await member.send('startTask', { taskId: mine('a').taskId }), 403);
+  const alerts = lead.seen.filter(m => m.type === 'taskDone').length;
+  assert.equal(await lead.send('startTask', { taskId: mine('a').taskId }), 204);
+  assert.equal(await lead.send('stepTask', { taskId: mine('a').taskId, step: 0, done: true }), 204);
+  assert.equal(await lead.send('finishTask', { taskId: mine('a').taskId }), 204);
+  assert.ok((await newest(lead, mine('a').taskId)).approvedAt, 'done without a review');
+  assert.equal(lead.seen.filter(m => m.type === 'taskDone').length, alerts);
+  assert.equal(await member.send('dropTask', { taskId: mine('b').taskId }), 403);
+  assert.equal(await lead.send('dropTask', { taskId: mine('b').taskId }), 204);
+  assert.equal(await newest(lead, mine('b').taskId), undefined);
+  assert.ok(![member, mate].some(p => p.seen.some(m => m.type === 'tasks' && m.tasks.some(t => t.own))), 'members never get them');
+
+  // the monthly evaluation: the lead's alone
+  const ev = { month: '2026-12', who: first, level: 3, good: 'ดี', next: '' };
+  assert.equal(await lead.send('evaluate', ev), 204);
+  assert.equal(await lead.send('evaluate', { ...ev, who: 'team' }), 204);
+  for (const bad of [{ month: '2026-13' }, { level: 5 }, { who: boss }, { who: '__proto__' }, { good: 'x'.repeat(2001) }]) assert.equal(await lead.send('evaluate', { ...ev, ...bad }), 400);
+  assert.equal(await member.send('evaluate', ev), 403);
+  assert.equal((await fetch(`${base}/evals?testPlayer=member`)).status, 403);
+  assert.deepEqual(Object.keys((await (await fetch(`${base}/evals?testPlayer=lead`)).json())['2026-12']), [first, 'team']);
+
   assert.equal(await member.send('mic', { state: 2 }), 204);
   assert.equal(await member.send('mic', { state: 9 }), 400);
   await wait(100);

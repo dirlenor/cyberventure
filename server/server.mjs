@@ -145,6 +145,9 @@ function fileMeeting() {
   history = next;
   if (meeting.live) { notes = {}; fs.rmSync(NOTES_FILE, { force: true }); }
 }
+// the lead's own words on the month, for each member and for the team as a whole; only the lead ever gets them
+const EVAL_FILE = here('evals.json');
+let evals = fs.existsSync(EVAL_FILE) ? JSON.parse(fs.readFileSync(EVAL_FILE, 'utf8')) : {}; // { '2026-12': { email or 'team': { level, good, next, at } } }
 // private letters between the lead and one member: { member email: { msgs: [{ at, lead, text }], seen: { lead, member } } }
 const MAIL_FILE = here('mail.json');
 let mail = fs.existsSync(MAIL_FILE) ? JSON.parse(fs.readFileSync(MAIL_FILE, 'utf8')) : {};
@@ -168,9 +171,10 @@ let tasks = fs.existsSync(taskFile) ? JSON.parse(fs.readFileSync(taskFile, 'utf8
 tasks = tasks.map(({ assignee, assigneeName, ...t }) => t.people ? t : { ...t, people: [{ email: assignee, name: assigneeName }] }); // from when it was one person
 const has = (task, email) => task.people.some(p => p.email === email);
 const namesOf = task => { const all = users(); return task.people.map(p => all[p.email]?.displayName || p.name); };
+// own: a task the lead gave themselves. It is theirs alone: never shared, no two-task limit, nobody reviews it
 function tasksFor(u) { // with current names and characters; emails only for the lead
   const all = users();
-  return tasks.filter(t => u.lead || has(t, u.email)).map(t => ({ ...t, people: t.people.map(({ email, name }) =>
+  return tasks.filter(t => u.lead && !t.own || has(t, u.email)).map(t => ({ ...t, people: t.people.map(({ email, name }) =>
     ({ name: all[email]?.displayName || name, char: all[email]?.char, ...(u.lead && { email }) })) }));
 }
 
@@ -250,6 +254,7 @@ const handlers = {
     if (typeof taskId !== 'string' || !/^[0-9a-f]{32}$/.test(taskId)) return [400, 'รหัสงานไม่ถูกต้อง'];
     if (typeof title !== 'string' || !title.trim() || title.length > 120 ||
         typeof brief !== 'string' || brief.length > 2000) return [400, 'กรุณาตรวจชื่อและรายละเอียดงาน'];
+    const own = Array.isArray(assignees) && assignees.length === 1 && assignees[0] === c.user.email;
     const pile = Array.isArray(assignees) && !assignees.length, undated = pile && dueAt === null;
     if (undated) startAt = null;
     else if (![startAt, dueAt].every(t => Number.isSafeInteger(t) && Number.isFinite(new Date(t).getTime())) ||
@@ -257,7 +262,7 @@ const handlers = {
     if (!Array.isArray(steps) || steps.length > 8 || !steps.every(s => typeof s?.text === 'string' && s.text.trim() && s.text.length <= 80 &&
         (undated || Number.isSafeInteger(s.at) && s.at > startAt && s.at <= dueAt))) return [400, 'เวลาของแต่ละขั้นต้องอยู่ระหว่างเริ่มกับกำหนดส่ง'];
     steps = steps.map(s => ({ text: s.text.trim(), at: undated ? null : s.at })).sort((a, b) => a.at - b.at);
-    const people = Array.isArray(assignees) ? assignees.map(member) : [null];
+    const people = own ? [{ email: c.user.email, name: c.user.name }] : Array.isArray(assignees) ? assignees.map(member) : [null];
     if (people.includes(null) || new Set(assignees).size !== assignees.length) return [400, 'เลือกได้เฉพาะสมาชิกที่ได้รับอนุมัติแล้ว'];
     const previous = tasks.find(t => t.id === taskId);
     if (previous?.people.length) { // already given out: only a repeat of the same request is fine
@@ -266,8 +271,8 @@ const handlers = {
           JSON.stringify((previous.steps || []).map(({ text, at }) => ({ text, at }))) !== JSON.stringify(steps)) return [409, 'รหัสงานนี้ถูกใช้แล้ว'];
       return;
     }
-    const full = roomFor(people); if (full) return full;
-    const task = { id: taskId, title: title.trim(), brief: brief.trim(), people, startAt, dueAt, steps, startedAt: null };
+    const full = !own && roomFor(people); if (full) return full;
+    const task = { ...(own && { own }), id: taskId, title: title.trim(), brief: brief.trim(), people, startAt, dueAt, steps, startedAt: null };
     if (previous) return saveTask(task, tasks.map(t => t === previous ? task : t)); // edited in the pile, or given out from there
     return saveTask(task, [...tasks, task]);
   },
@@ -277,6 +282,7 @@ const handlers = {
     const task = tasks.find(t => t.id === taskId), person = member(email), now = Date.now();
     if (!task || !person) return [400, 'ไม่พบงานหรือสมาชิกคนนี้'];
     if (has(task, email)) return;
+    if (task.own) return [409, 'งานส่วนตัวของหัวหน้า เพิ่มคนไม่ได้'];
     if (task.doneAt) return [409, 'งานนี้ส่งแล้ว เพิ่มคนไม่ได้'];
     const full = roomFor([person]); if (full) return full;
     const next = { ...task, people: [...task.people, person] };
@@ -295,7 +301,7 @@ const handlers = {
   takeBack(id, c, { taskId }) {
     if (!c.user.lead) return [403, 'เฉพาะหัวหน้าทีมที่เอางานกลับได้'];
     const task = tasks.find(t => t.id === taskId);
-    if (!task) return [404, 'ไม่พบงานนี้'];
+    if (!task || task.own) return [404, 'ไม่พบงานนี้'];
     if (task.startedAt || task.doneAt) return [409, 'งานนี้เริ่มไปแล้ว'];
     const next = { ...task, people: [], warnedAt: undefined };
     return saveTask(next, tasks.map(t => t === task ? next : t), task);
@@ -303,8 +309,20 @@ const handlers = {
   dropTask(id, c, { taskId }) {
     if (!c.user.lead) return [403, 'เฉพาะหัวหน้าทีมที่ลบงานได้'];
     const task = tasks.find(t => t.id === taskId);
-    if (task?.people.length) return [409, 'ลบได้เฉพาะงานที่ยังอยู่ในกอง'];
-    if (task) return saveTask(task, tasks.filter(t => t !== task));
+    const mine = task?.own && has(task, c.user.email);
+    if (task?.people.length && !mine) return [409, 'ลบได้เฉพาะงานที่ยังอยู่ในกอง'];
+    const failed = task && saveTask(task, tasks.filter(t => t !== task));
+    if (failed) return failed;
+    if (mine) refreshDoing(c.user.email);
+  },
+  evaluate(id, c, { month, who, level, good, next }) {
+    if (!c.user.lead) return [403];
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isInteger(level) || level < 0 || level > 4 ||
+        ![good, next].every(t => typeof t === 'string' && t.length <= 2000)) return [400, 'ข้อมูลประเมินไม่ถูกต้อง'];
+    if (who !== 'team' && !(typeof who === 'string' && Object.hasOwn(users(), who) && !users()[who].lead) && !tasks.some(t => !t.own && has(t, who))) return [400, 'ไม่พบสมาชิกคนนี้'];
+    const all = { ...evals, [month]: { ...evals[month], [who]: { level, good, next, at: Date.now() } } };
+    try { writeAtomic(EVAL_FILE, all); } catch (err) { console.error('Saving evaluations failed:', err.message); return [503, 'บันทึกไม่สำเร็จ']; }
+    evals = all;
   },
   startTask(id, c, { taskId }) {
     const task = tasks.find(t => t.id === taskId && has(t, c.user.email));
@@ -329,10 +347,11 @@ const handlers = {
     if (!task.startedAt) return [409, 'กดเริ่มงานก่อน'];
     if (task.doneAt) return;
     // subs: every hand-in with who sent it and what the review said, for the monthly report
-    const at = Date.now(), done = { ...task, doneAt: at, subs: [...(task.subs || []), { at, by: c.user.name }] };
+    const at = Date.now(), done = { ...task, doneAt: at, ...(task.own && { approvedAt: at }), subs: [...(task.subs || []), { at, by: c.user.name }] };
     const failed = saveTask(done, tasks.map(t => t === task ? done : t));
     if (failed) return failed;
     for (const p of task.people) refreshDoing(p.email);
+    if (task.own) return;
     toLead({ type: 'taskDone', id: done.id, title: done.title, name: namesOf(done).join(', '), late: done.subs[0].at > done.dueAt }); // a redo after the deadline is not late
     for (const x of clients.values()) if (x !== c && has(done, x.user.email)) push(x, { type: 'mateDone', title: done.title, name: c.user.name });
   },
@@ -436,7 +455,7 @@ setInterval(() => {
   for (const t of tasks.filter(t => t.people.length && !t.doneAt && !t.warnedAt && Date.now() >= t.dueAt - warnAhead(t))) {
     const warned = { ...t, warnedAt: Date.now() };
     if (saveTask(warned, tasks.map(x => x === t ? warned : x))) return; // could not save: try again next round
-    toLead({ type: 'dueSoon', id: t.id });
+    for (const c of clients.values()) if (t.own ? has(t, c.user.email) : c.user.lead) push(c, { type: 'dueSoon', id: t.id });
   }
 }, 5000);
 
@@ -510,6 +529,7 @@ http.createServer(async (req, res) => {
     return u && (u.lead || u.status === 'approved') ? json(res, 200, u.lead ? history : // who came, and what was cancelled, is for the lead's report
       history.filter(m => !m.cancelled).map(({ id, topic, when, ended, notes }) => ({ id, topic, when, ended, notes }))) : json(res, 401);
   }
+  if (url.pathname === '/evals') return userFrom(req, url)?.lead ? json(res, 200, evals) : json(res, 403);
   if (url.pathname === '/events') {
     const user = userFrom(req, url);
     if (user?.status !== 'approved') return res.writeHead(401).end();

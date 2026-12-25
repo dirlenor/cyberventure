@@ -11,3 +11,4 @@ server/.local-test/
 server/notes.json*
 server/meetings.json*
 server/mail.json*
+server/evals.json*
